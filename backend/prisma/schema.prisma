@@ -1,0 +1,83 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Website {
+  id        String   @id @default(uuid())
+  url       String   @unique
+  title     String?
+  domain    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  annotations Annotation[]
+  notes       Note[]
+  summaries   Summary[]
+
+  @@index([url])
+  @@index([domain])
+}
+
+model Annotation {
+  id           String   @id @default(uuid())
+  websiteId    String
+  selectedText String   @db.Text
+  note         String?  @db.Text
+  color        String   @default("yellow")
+  anchor       Json
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  notes   Note[]
+
+  @@index([websiteId])
+  @@index([createdAt])
+}
+
+model Note {
+  id           String   @id @default(uuid())
+  websiteId    String
+  annotationId String?
+  title        String?
+  content      String   @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  website    Website     @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  annotation Annotation? @relation(fields: [annotationId], references: [id], onDelete: SetNull)
+
+  @@index([websiteId])
+}
+
+model Summary {
+  id        String   @id @default(uuid())
+  websiteId String
+  content   String   @db.Text
+  mode      String   @default("quick")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  audioSummaries AudioSummary[]
+
+  @@index([websiteId])
+}
+
+model AudioSummary {
+  id        String   @id @default(uuid())
+  summaryId String
+  audioUrl  String?
+  duration  Int?
+  createdAt DateTime @default(now())
+
+  summary Summary @relation(fields: [summaryId], references: [id], onDelete: Cascade)
+
+  @@index([summaryId])
+}
