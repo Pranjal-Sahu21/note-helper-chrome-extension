@@ -1,0 +1,27 @@
+{
+  "name": "webmind",
+  "version": "0.1.0",
+  "description": "AI-powered personal knowledge layer for the web",
+  "private": true,
+  "workspaces": [
+    "extension",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:extension\" \"npm run dev:backend\"",
+    "dev:extension": "npm --workspace extension run dev",
+    "dev:backend": "npm --workspace backend run dev",
+    "build": "npm run build:extension && npm run build:backend",
+    "build:extension": "npm --workspace extension run build",
+    "build:backend": "npm --workspace backend run build",
+    "test": "npm --workspaces run test",
+    "lint": "npm run lint:extension && npm run lint:backend",
+    "lint:extension": "npm --workspace extension run lint",
+    "lint:backend": "npm --workspace backend run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "prettier": "^3.2.5"
+  }
+}
