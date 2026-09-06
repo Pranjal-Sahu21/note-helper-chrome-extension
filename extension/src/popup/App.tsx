@@ -1,0 +1,169 @@
+import React, { useEffect, useState } from "react";
+import {
+  Sparkles,
+  Volume2,
+  FileText,
+  Settings,
+  ExternalLink,
+  Brain,
+} from "lucide-react";
+import { annotationStore } from "../storage/annotation-store";
+import { Annotation } from "../types/annotation";
+import { extractDomain, truncateText } from "../lib/utils";
+
+export default function App() {
+  const [currentUrl, setCurrentUrl] = useState<string>("Loading...");
+  const [currentTitle, setCurrentTitle] = useState<string>("");
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+
+  useEffect(() => {
+    // Get current active tab in Chrome
+    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const activeTab = tabs[0];
+        if (activeTab?.url) {
+          setCurrentUrl(activeTab.url);
+          setCurrentTitle(activeTab.title || "");
+          annotationStore.getByUrl(activeTab.url).then(setAnnotations);
+        } else {
+          setCurrentUrl("https://example.com");
+          setCurrentTitle("Example Webpage");
+        }
+      });
+    } else {
+      setCurrentUrl("https://example.com");
+      setCurrentTitle("Example Webpage");
+      annotationStore.getAll().then(setAnnotations);
+    }
+  }, []);
+
+  const openDashboard = () => {
+    if (typeof chrome !== "undefined" && chrome.tabs?.create) {
+      chrome.tabs.create({
+        url: chrome.runtime.getURL("src/dashboard/index.html"),
+      });
+    } else {
+      window.open("/src/dashboard/index.html", "_blank");
+    }
+  };
+
+  const openOptions = () => {
+    if (typeof chrome !== "undefined" && chrome.runtime?.openOptionsPage) {
+      chrome.runtime.openOptionsPage();
+    } else {
+      window.open("/src/options/index.html", "_blank");
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 p-4 font-sans border border-zinc-800 rounded-lg shadow-xl">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-4">
+        <div className="flex items-center gap-2">
+          <Brain className="w-5 h-5 text-indigo-400" />
+          <span className="font-semibold text-base tracking-tight text-zinc-100">
+            WebMind
+          </span>
+        </div>
+        <button
+          onClick={openOptions}
+          className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 rounded-md transition-colors"
+          title="Settings"
+        >
+          <Settings className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Current Page */}
+      <div className="mb-4">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block mb-1">
+          Current Page
+        </span>
+        <div className="bg-zinc-900/80 border border-zinc-800 rounded-md p-2.5">
+          <p className="text-xs font-medium text-zinc-200 truncate">
+            {currentTitle || "Active Tab"}
+          </p>
+          <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+            {extractDomain(currentUrl)}
+          </p>
+        </div>
+      </div>
+
+      {/* Main Action Buttons */}
+      <div className="space-y-2 mb-5">
+        <button
+          disabled
+          className="w-full flex items-center justify-center gap-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-md py-2 px-3 text-xs font-medium transition-all opacity-80 cursor-not-allowed"
+          title="Summarization coming in Phase 8"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Summarize Page</span>
+        </button>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            disabled
+            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-medium transition-all opacity-80 cursor-not-allowed"
+            title="Audio coming in Phase 9"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-zinc-400" />
+            <span>Listen</span>
+          </button>
+          <button
+            disabled
+            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-medium transition-all opacity-80 cursor-not-allowed"
+            title="Notes coming in Phase 5"
+          >
+            <FileText className="w-3.5 h-3.5 text-zinc-400" />
+            <span>Note</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Recent Annotations */}
+      <div className="flex-1 min-h-[120px] mb-4">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block mb-2">
+          Recent Annotations
+        </span>
+
+        {annotations.length === 0 ? (
+          <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
+            <p className="text-xs text-zinc-400">No annotations saved yet</p>
+            <p className="text-[11px] text-zinc-400 mt-1">
+              Select text on any webpage to highlight
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
+            {annotations.slice(0, 3).map((item) => (
+              <div
+                key={item.id}
+                className="bg-zinc-900/90 border border-zinc-800/80 rounded p-2 text-xs"
+              >
+                <p className="text-zinc-200 line-clamp-2">
+                  {truncateText(item.selectedText, 80)}
+                </p>
+                {item.note && (
+                  <p className="text-[11px] text-indigo-300 mt-1">
+                    📝 {item.note}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Footer Navigation */}
+      <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-end">
+        <button
+          onClick={openDashboard}
+          className="flex items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
+        >
+          <span>Open Dashboard</span>
+          <ExternalLink className="w-3 h-3" />
+        </button>
+      </div>
+    </div>
+  );
+}

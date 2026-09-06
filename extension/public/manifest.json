@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "WebMind — AI Knowledge Layer",
+  "version": "0.1.0",
+  "description": "AI-powered personal knowledge layer for the web — highlight, annotate, understand, and listen to anything online.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "src/popup/index.html"
+  },
+  "options_page": "src/options/index.html",
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"]
+    }
+  ]
+}
