@@ -17,7 +17,6 @@ export default function App() {
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
 
   useEffect(() => {
-    // Get current active tab in Chrome
     if (typeof chrome !== "undefined" && chrome.tabs?.query) {
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const activeTab = tabs[0];
@@ -56,12 +55,12 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 p-4 font-sans border border-zinc-800 rounded-lg shadow-xl">
+    <div className="flex flex-col h-full bg-zinc-950 text-zinc-200 p-4 font-normal border border-zinc-800/80 rounded-lg shadow-xl">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-4">
+      <div className="flex items-center justify-between pb-3 border-b border-zinc-800/70 mb-4">
         <div className="flex items-center gap-2">
           <Brain className="w-5 h-5 text-indigo-400" />
-          <span className="font-semibold text-base tracking-tight text-zinc-100">
+          <span className="font-normal text-sm text-zinc-100">
             WebMind
           </span>
         </div>
@@ -76,14 +75,14 @@ export default function App() {
 
       {/* Current Page */}
       <div className="mb-4">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block mb-1">
+        <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-400 block mb-1">
           Current Page
         </span>
-        <div className="bg-zinc-900/80 border border-zinc-800 rounded-md p-2.5">
-          <p className="text-xs font-medium text-zinc-200 truncate">
+        <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-md p-2.5">
+          <p className="text-xs font-normal text-zinc-200 truncate">
             {currentTitle || "Active Tab"}
           </p>
-          <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+          <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-normal">
             {extractDomain(currentUrl)}
           </p>
         </div>
@@ -93,7 +92,7 @@ export default function App() {
       <div className="space-y-2 mb-5">
         <button
           disabled
-          className="w-full flex items-center justify-center gap-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-md py-2 px-3 text-xs font-medium transition-all opacity-80 cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-md py-2 px-3 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
           title="Summarization coming in Phase 8"
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -103,7 +102,7 @@ export default function App() {
         <div className="grid grid-cols-2 gap-2">
           <button
             disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-medium transition-all opacity-80 cursor-not-allowed"
+            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
             title="Audio coming in Phase 9"
           >
             <Volume2 className="w-3.5 h-3.5 text-zinc-400" />
@@ -111,7 +110,7 @@ export default function App() {
           </button>
           <button
             disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-medium transition-all opacity-80 cursor-not-allowed"
+            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
             title="Notes coming in Phase 5"
           >
             <FileText className="w-3.5 h-3.5 text-zinc-400" />
@@ -122,14 +121,14 @@ export default function App() {
 
       {/* Recent Annotations */}
       <div className="flex-1 min-h-[120px] mb-4">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block mb-2">
+        <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-400 block mb-2">
           Recent Annotations
         </span>
 
         {annotations.length === 0 ? (
           <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
-            <p className="text-xs text-zinc-400">No annotations saved yet</p>
-            <p className="text-[11px] text-zinc-400 mt-1">
+            <p className="text-xs text-zinc-400 font-normal">No annotations saved yet</p>
+            <p className="text-[11px] text-zinc-400 mt-1 font-normal">
               Select text on any webpage to highlight
             </p>
           </div>
@@ -138,13 +137,13 @@ export default function App() {
             {annotations.slice(0, 3).map((item) => (
               <div
                 key={item.id}
-                className="bg-zinc-900/90 border border-zinc-800/80 rounded p-2 text-xs"
+                className="bg-zinc-900/90 border border-zinc-800/80 rounded p-2 text-xs font-normal"
               >
-                <p className="text-zinc-200 line-clamp-2">
+                <p className="text-zinc-200 line-clamp-2 font-normal">
                   {truncateText(item.selectedText, 80)}
                 </p>
                 {item.note && (
-                  <p className="text-[11px] text-indigo-300 mt-1">
+                  <p className="text-[11px] text-indigo-300 mt-1 font-normal">
                     📝 {item.note}
                   </p>
                 )}
@@ -158,7 +157,7 @@ export default function App() {
       <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-end">
         <button
           onClick={openDashboard}
-          className="flex items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
+          className="flex items-center gap-1 text-xs font-normal text-indigo-400 hover:text-indigo-300 transition-colors"
         >
           <span>Open Dashboard</span>
           <ExternalLink className="w-3 h-3" />
