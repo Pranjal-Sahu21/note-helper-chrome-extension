@@ -1,14 +1,16 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./src/**/*.{html,js,ts,jsx,tsx}"],
+  content: [
+    "./src/**/*.{html,js,ts,jsx,tsx}",
+  ],
   darkMode: "class",
   theme: {
     extend: {
       colors: {
-        background: "#09090b",
+        background: "#09090b", // Dark charcoal black background
         foreground: "#fafafa",
         card: {
-          DEFAULT: "#18181b",
+          DEFAULT: "#18181b", // Dark gray card container
           foreground: "#fafafa",
         },
         popover: {
@@ -16,7 +18,7 @@ export default {
           foreground: "#fafafa",
         },
         primary: {
-          DEFAULT: "#6366f1",
+          DEFAULT: "#2563eb", // Royal blue accent
           foreground: "#ffffff",
         },
         secondary: {
@@ -28,10 +30,10 @@ export default {
           foreground: "#a1a1aa",
         },
         accent: {
-          DEFAULT: "#27272a",
-          foreground: "#fafafa",
+          DEFAULT: "#3b82f6", // Royal blue accent
+          foreground: "#ffffff",
         },
-        border: "#27272a",
+        border: "#27272a", // Dark border
       },
     },
   },

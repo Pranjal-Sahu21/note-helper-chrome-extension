@@ -57,39 +57,39 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-200 font-normal flex flex-col">
+    <div className="min-h-screen bg-[#09090b] text-zinc-200 font-normal flex flex-col">
       {/* Top Navbar */}
-      <header className="border-b border-zinc-800/80 bg-zinc-900/50 backdrop-blur sticky top-0 z-10 px-6 py-4">
+      <header className="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur sticky top-0 z-10 px-8 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Brain className="w-6 h-6 text-indigo-400" />
-            <h1 className="text-base font-normal tracking-tight text-zinc-100">
+            <Brain className="w-8 h-8 text-blue-500" />
+            <h1 className="text-2xl font-normal tracking-tight text-white">
               WebMind Dashboard
             </h1>
           </div>
 
           <div className="relative w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search annotations..."
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-4 py-2 text-xs font-normal text-zinc-200 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-xs font-normal text-white focus:outline-none focus:border-blue-500 transition-colors"
             />
           </div>
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main className="max-w-6xl mx-auto w-full flex-1 p-6">
+      <main className="max-w-6xl mx-auto w-full flex-1 p-8">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-zinc-800 mb-6 pb-2">
+        <div className="flex items-center gap-2 border-b border-zinc-800 mb-8 pb-3">
           <button
             onClick={() => setActiveTab("all")}
-            className={`px-3 py-1.5 rounded-md text-xs font-normal transition-colors ${
+            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "all"
-                ? "bg-zinc-800 text-zinc-100"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
@@ -97,9 +97,9 @@ export default function App() {
           </button>
           <button
             onClick={() => setActiveTab("highlights")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-normal transition-colors ${
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "highlights"
-                ? "bg-zinc-800 text-zinc-100"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
@@ -108,24 +108,24 @@ export default function App() {
           </button>
           <button
             onClick={() => setActiveTab("notes")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-normal transition-colors ${
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "notes"
-                ? "bg-zinc-800 text-zinc-100"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <FileText className="w-3.5 h-3.5 text-indigo-400" />
+            <FileText className="w-3.5 h-3.5 text-blue-400" />
             Notes ({notes.length})
           </button>
           <button
             onClick={() => setActiveTab("summaries")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-normal transition-colors ${
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "summaries"
-                ? "bg-zinc-800 text-zinc-100"
+                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
             Summaries (0)
           </button>
         </div>
@@ -134,12 +134,12 @@ export default function App() {
         {activeTab === "all" &&
           filteredAnnotations.length === 0 &&
           filteredNotes.length === 0 && (
-            <div className="text-center py-16 border border-dashed border-zinc-800/80 rounded-xl">
-              <Brain className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
-              <p className="text-sm font-normal text-zinc-400">
-                No saved annotations yet.
-              </p>
-              <p className="text-xs text-zinc-400 mt-1 font-normal">
+            <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
+              <Brain className="w-10 h-10 text-blue-500/50 mx-auto mb-3" />
+              <h2 className="text-lg font-normal text-white mb-1">
+                No saved annotations yet
+              </h2>
+              <p className="text-xs text-zinc-400 font-normal">
                 Start highlighting text or saving notes across web pages to populate your knowledge layer.
               </p>
             </div>
@@ -148,22 +148,22 @@ export default function App() {
         {/* Highlights Section */}
         {(activeTab === "all" || activeTab === "highlights") &&
           filteredAnnotations.length > 0 && (
-            <div className="space-y-3 mb-8">
-              <h2 className="text-xs font-normal uppercase tracking-wider text-zinc-400 mb-3">
+            <div className="space-y-3 mb-10">
+              <h2 className="text-lg font-normal text-white mb-4">
                 Highlights
               </h2>
               {filteredAnnotations.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-zinc-900/70 border border-zinc-800/90 rounded-lg p-4 transition-all hover:border-zinc-700 font-normal"
+                  className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-5 transition-all hover:border-blue-500/50 font-normal"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-2 flex-1">
-                      <p className="text-sm text-zinc-200 bg-yellow-500/10 border-l-2 border-yellow-500 pl-3 py-1 font-normal">
+                      <p className="text-sm text-zinc-200 bg-yellow-500/10 border-l-2 border-yellow-500 pl-3 py-1.5 font-normal">
                         "{item.selectedText}"
                       </p>
                       {item.note && (
-                        <p className="text-xs text-indigo-300 font-normal pl-3">
+                        <p className="text-xs text-blue-300 font-normal pl-3">
                           📝 Note: {item.note}
                         </p>
                       )}
@@ -179,14 +179,14 @@ export default function App() {
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-1.5 text-zinc-400 hover:text-indigo-400 transition-colors"
+                        className="p-2 text-zinc-400 hover:text-blue-400 transition-colors"
                         title="Jump to source URL"
                       >
                         <ExternalLink className="w-4 h-4" />
                       </a>
                       <button
                         onClick={() => handleDeleteAnnotation(item.id)}
-                        className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                        className="p-2 text-zinc-400 hover:text-red-400 transition-colors"
                         title="Delete highlight"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -201,19 +201,19 @@ export default function App() {
         {/* Notes Section */}
         {(activeTab === "all" || activeTab === "notes") &&
           filteredNotes.length > 0 && (
-            <div className="space-y-3 mb-8">
-              <h2 className="text-xs font-normal uppercase tracking-wider text-zinc-400 mb-3">
+            <div className="space-y-3 mb-10">
+              <h2 className="text-lg font-normal text-white mb-4">
                 Standalone Notes
               </h2>
               {filteredNotes.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-zinc-900/70 border border-zinc-800/90 rounded-lg p-4 transition-all hover:border-zinc-700 font-normal"
+                  className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-5 transition-all hover:border-blue-500/50 font-normal"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1 flex-1">
                       {item.title && (
-                        <h3 className="text-sm font-normal text-zinc-100">
+                        <h3 className="text-base font-normal text-white">
                           {item.title}
                         </h3>
                       )}
@@ -225,7 +225,7 @@ export default function App() {
 
                     <button
                       onClick={() => handleDeleteNote(item.id)}
-                      className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                      className="p-2 text-zinc-400 hover:text-red-400 transition-colors"
                       title="Delete note"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -238,11 +238,11 @@ export default function App() {
 
         {/* Summaries Empty State */}
         {activeTab === "summaries" && (
-          <div className="text-center py-16 border border-dashed border-zinc-800/80 rounded-xl">
-            <Sparkles className="w-8 h-8 text-purple-400/60 mx-auto mb-3" />
-            <p className="text-sm font-normal text-zinc-400">
-              AI Summaries coming in Phase 8.
-            </p>
+          <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
+            <Sparkles className="w-10 h-10 text-blue-500/50 mx-auto mb-3" />
+            <h2 className="text-lg font-normal text-white mb-1">
+              AI Summaries coming in Phase 8
+            </h2>
           </div>
         )}
       </main>
