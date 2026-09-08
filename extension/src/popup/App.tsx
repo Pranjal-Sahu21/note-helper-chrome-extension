@@ -55,18 +55,18 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-zinc-200 p-4 font-normal border border-zinc-800/80 rounded-lg shadow-xl">
+    <div className="flex flex-col w-[360px] h-full bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-zinc-800/70 mb-4">
+      <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-4">
         <div className="flex items-center gap-2">
-          <Brain className="w-5 h-5 text-indigo-400" />
-          <span className="font-normal text-sm text-zinc-100">
+          <Brain className="w-6 h-6 text-blue-500" />
+          <h1 className="text-lg font-normal text-white tracking-tight">
             WebMind
-          </span>
+          </h1>
         </div>
         <button
           onClick={openOptions}
-          className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 rounded-md transition-colors"
+          className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60 rounded-md transition-colors"
           title="Settings"
         >
           <Settings className="w-4 h-4" />
@@ -78,8 +78,8 @@ export default function App() {
         <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-400 block mb-1">
           Current Page
         </span>
-        <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-md p-2.5">
-          <p className="text-xs font-normal text-zinc-200 truncate">
+        <div className="bg-zinc-900/80 border border-zinc-800 rounded-md p-2.5">
+          <p className="text-xs font-normal text-white truncate">
             {currentTitle || "Active Tab"}
           </p>
           <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-normal">
@@ -92,28 +92,28 @@ export default function App() {
       <div className="space-y-2 mb-5">
         <button
           disabled
-          className="w-full flex items-center justify-center gap-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-md py-2 px-3 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-md py-2 px-3 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
           title="Summarization coming in Phase 8"
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <Sparkles className="w-3.5 h-3.5 text-blue-400" />
           <span>Summarize Page</span>
         </button>
 
         <div className="grid grid-cols-2 gap-2">
           <button
             disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
+            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
             title="Audio coming in Phase 9"
           >
-            <Volume2 className="w-3.5 h-3.5 text-zinc-400" />
+            <Volume2 className="w-3.5 h-3.5 text-blue-400" />
             <span>Listen</span>
           </button>
           <button
             disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
+            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
             title="Notes coming in Phase 5"
           >
-            <FileText className="w-3.5 h-3.5 text-zinc-400" />
+            <FileText className="w-3.5 h-3.5 text-blue-400" />
             <span>Note</span>
           </button>
         </div>
@@ -137,13 +137,13 @@ export default function App() {
             {annotations.slice(0, 3).map((item) => (
               <div
                 key={item.id}
-                className="bg-zinc-900/90 border border-zinc-800/80 rounded p-2 text-xs font-normal"
+                className="bg-zinc-900/90 border border-zinc-800/80 rounded-md p-2 text-xs font-normal"
               >
                 <p className="text-zinc-200 line-clamp-2 font-normal">
                   {truncateText(item.selectedText, 80)}
                 </p>
                 {item.note && (
-                  <p className="text-[11px] text-indigo-300 mt-1 font-normal">
+                  <p className="text-[11px] text-blue-300 mt-1 font-normal">
                     📝 {item.note}
                   </p>
                 )}
@@ -157,7 +157,7 @@ export default function App() {
       <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-end">
         <button
           onClick={openDashboard}
-          className="flex items-center gap-1 text-xs font-normal text-indigo-400 hover:text-indigo-300 transition-colors"
+          className="flex items-center gap-1 text-xs font-normal text-blue-400 hover:text-blue-300 transition-colors"
         >
           <span>Open Dashboard</span>
           <ExternalLink className="w-3 h-3" />

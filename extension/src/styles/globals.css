@@ -14,15 +14,35 @@
   }
 
   body {
-    @apply bg-zinc-950 text-zinc-200 antialiased selection:bg-indigo-500/20 selection:text-indigo-200;
+    @apply bg-zinc-950 text-zinc-200 antialiased selection:bg-sky-500/25 selection:text-sky-200;
     font-family: var(--font-family) !important;
     font-weight: 400 !important;
     margin: 0;
     padding: 0;
   }
 
-  h1, h2, h3, h4, h5, h6, button, input, select, textarea, span, p, a, div {
+  h1, h2, h3, h4, h5, h6 {
+    color: #ffffff !important; /* Strictly white headings */
     font-weight: 400 !important;
+  }
+
+  button, input, select, textarea, span, p, a, div {
+    font-weight: 400 !important;
+  }
+
+  h1 {
+    font-size: 1.5rem !important; /* 24px larger heading size */
+    line-height: 2rem !important;
+  }
+
+  h2 {
+    font-size: 1.25rem !important; /* 20px heading size */
+    line-height: 1.75rem !important;
+  }
+
+  h3 {
+    font-size: 1.125rem !important; /* 18px heading size */
+    line-height: 1.5rem !important;
   }
 }
 
@@ -37,5 +57,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-zinc-800 rounded-full hover:bg-zinc-700 transition-colors;
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
 }
