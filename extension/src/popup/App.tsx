@@ -127,7 +127,9 @@ export default function App() {
 
         {annotations.length === 0 ? (
           <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
-            <p className="text-xs text-zinc-400 font-normal">No annotations saved yet</p>
+            <p className="text-xs text-zinc-400 font-normal">
+              No annotations saved yet
+            </p>
             <p className="text-[11px] text-zinc-400 mt-1 font-normal">
               Select text on any webpage to highlight
             </p>

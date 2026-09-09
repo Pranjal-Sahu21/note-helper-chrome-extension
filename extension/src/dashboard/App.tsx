@@ -46,14 +46,16 @@ export default function App() {
   const filteredAnnotations = annotations.filter(
     (item) =>
       item.selectedText.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.note && item.note.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      item.url.toLowerCase().includes(searchQuery.toLowerCase())
+      (item.note &&
+        item.note.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      item.url.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const filteredNotes = notes.filter(
     (item) =>
       item.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.title && item.title.toLowerCase().includes(searchQuery.toLowerCase()))
+      (item.title &&
+        item.title.toLowerCase().includes(searchQuery.toLowerCase())),
   );
 
   return (
@@ -140,7 +142,8 @@ export default function App() {
                 No saved annotations yet
               </h2>
               <p className="text-xs text-zinc-400 font-normal">
-                Start highlighting text or saving notes across web pages to populate your knowledge layer.
+                Start highlighting text or saving notes across web pages to
+                populate your knowledge layer.
               </p>
             </div>
           )}
@@ -217,7 +220,9 @@ export default function App() {
                           {item.title}
                         </h3>
                       )}
-                      <p className="text-xs text-zinc-300 font-normal">{item.content}</p>
+                      <p className="text-xs text-zinc-300 font-normal">
+                        {item.content}
+                      </p>
                       <div className="text-[11px] text-zinc-400 pt-2 font-normal">
                         <span>{formatDate(item.createdAt)}</span>
                       </div>

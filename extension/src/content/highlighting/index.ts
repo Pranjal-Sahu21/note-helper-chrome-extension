@@ -1,14 +1,73 @@
-/**
- * Highlighting module stub — Future Phase 3 implementation.
- */
+import { AnnotationColor } from "../../types/annotation";
+
+const COLOR_MAP: Record<
+  AnnotationColor,
+  { bg: string; text: string; border: string }
+> = {
+  yellow: {
+    bg: "rgba(250, 204, 21, 0.35)",
+    text: "inherit",
+    border: "rgba(234, 179, 8, 0.6)",
+  },
+  green: {
+    bg: "rgba(74, 222, 128, 0.35)",
+    text: "inherit",
+    border: "rgba(34, 197, 94, 0.6)",
+  },
+  blue: {
+    bg: "rgba(96, 165, 250, 0.35)",
+    text: "inherit",
+    border: "rgba(59, 130, 246, 0.6)",
+  },
+  pink: {
+    bg: "rgba(244, 114, 182, 0.35)",
+    text: "inherit",
+    border: "rgba(236, 72, 153, 0.6)",
+  },
+};
+
 export function applyHighlight(
   range: Range,
-  color: string = "yellow",
-): HTMLElement {
-  const span = document.createElement("span");
-  span.className = `webmind-highlight webmind-highlight-${color}`;
-  span.style.backgroundColor =
-    color === "yellow" ? "rgba(250, 204, 21, 0.4)" : "rgba(99, 102, 241, 0.4)";
-  range.surroundContents(span);
-  return span;
+  color: AnnotationColor = "yellow",
+  annotationId?: string,
+): HTMLElement[] {
+  const styles = COLOR_MAP[color] || COLOR_MAP.yellow;
+  const createdMarks: HTMLElement[] = [];
+
+  try {
+    const mark = document.createElement("mark");
+    mark.className = `webmind-highlight webmind-highlight-${color}`;
+    if (annotationId) {
+      mark.setAttribute("data-webmind-id", annotationId);
+    }
+    mark.style.backgroundColor = styles.bg;
+    mark.style.color = styles.text;
+    mark.style.borderBottom = `2px solid ${styles.border}`;
+    mark.style.borderRadius = "2px";
+    mark.style.padding = "0 1px";
+
+    range.surroundContents(mark);
+    createdMarks.push(mark);
+  } catch {
+    // If surroundContents fails (e.g. range spans multiple block containers), extract contents
+    try {
+      const fragment = range.extractContents();
+      const mark = document.createElement("mark");
+      mark.className = `webmind-highlight webmind-highlight-${color}`;
+      if (annotationId) {
+        mark.setAttribute("data-webmind-id", annotationId);
+      }
+      mark.style.backgroundColor = styles.bg;
+      mark.style.color = styles.text;
+      mark.style.borderBottom = `2px solid ${styles.border}`;
+      mark.style.borderRadius = "2px";
+      mark.appendChild(fragment);
+      range.insertNode(mark);
+      createdMarks.push(mark);
+    } catch {
+      // Ignore fallback errors on complex selections
+    }
+  }
+
+  return createdMarks;
 }
