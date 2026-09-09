@@ -19,15 +19,16 @@ export function injectFloatingToolbar(
 ): HTMLElement {
   removeFloatingToolbar();
 
-  // Calculate top & left absolute coordinates relative to document
-  const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
-  const scrollX = window.scrollX || window.pageXOffset || document.documentElement.scrollLeft || 0;
+  const scrollY =
+    window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+  const scrollX =
+    window.scrollX || window.pageXOffset || document.documentElement.scrollLeft || 0;
 
   let top = rect.top + scrollY - 52;
   if (top < scrollY + 10) {
-    top = rect.bottom + scrollY + 10; // Position below if too close to top
+    top = rect.bottom + scrollY + 10;
   }
-  if (top < 10) top = 10; // Clamp to non-negative pixel space
+  if (top < 10) top = 10;
 
   let left = rect.left + scrollX + rect.width / 2 - 110;
   if (left < 10) left = 10;
@@ -35,18 +36,16 @@ export function injectFloatingToolbar(
     left = window.innerWidth + scrollX - 250;
   }
 
-  // Create Shadow Host Container
   hostElement = document.createElement("div");
   hostElement.id = "webmind-toolbar-host";
   hostElement.style.position = "absolute";
   hostElement.style.top = `${top}px`;
   hostElement.style.left = `${left}px`;
-  hostElement.style.zIndex = "2147483647"; // Maximum z-index
+  hostElement.style.zIndex = "2147483647";
   hostElement.style.pointerEvents = "auto";
 
   shadowRoot = hostElement.attachShadow({ mode: "open" });
 
-  // Inject Isolated CSS inside Shadow DOM
   const style = document.createElement("style");
   style.textContent = `
     * {
@@ -132,12 +131,10 @@ export function injectFloatingToolbar(
     }
   `;
 
-  // Build UI Markup
   let selectedColor: AnnotationColor = "yellow";
 
   const wrapper = document.createElement("div");
   wrapper.className = "toolbar-container";
-
   wrapper.innerHTML = `
     <div class="color-picker">
       <button class="color-btn yellow active" data-color="yellow" title="Yellow"></button>
@@ -155,12 +152,8 @@ export function injectFloatingToolbar(
   shadowRoot.appendChild(style);
   shadowRoot.appendChild(wrapper);
 
-  // Attach to root documentElement
   (document.documentElement || document.body).appendChild(hostElement);
 
-  console.log("[WebMind] Floating toolbar injected at top:", top, "left:", left);
-
-  // Attach Event Listeners inside Shadow DOM
   const colorBtns = wrapper.querySelectorAll<HTMLButtonElement>(".color-btn");
   colorBtns.forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -186,6 +179,130 @@ export function injectFloatingToolbar(
     closeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       callbacks.onClose();
+      removeFloatingToolbar();
+    });
+  }
+
+  return hostElement;
+}
+
+export function injectHighlightMenu(
+  rect: DOMRect,
+  onDelete: () => void
+): HTMLElement {
+  removeFloatingToolbar();
+
+  const scrollY =
+    window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+  const scrollX =
+    window.scrollX || window.pageXOffset || document.documentElement.scrollLeft || 0;
+
+  let top = rect.top + scrollY - 44;
+  if (top < scrollY + 10) {
+    top = rect.bottom + scrollY + 8;
+  }
+  if (top < 10) top = 10;
+
+  let left = rect.left + scrollX + rect.width / 2 - 70;
+  if (left < 10) left = 10;
+
+  hostElement = document.createElement("div");
+  hostElement.id = "webmind-toolbar-host";
+  hostElement.style.position = "absolute";
+  hostElement.style.top = `${top}px`;
+  hostElement.style.left = `${left}px`;
+  hostElement.style.zIndex = "2147483647";
+  hostElement.style.pointerEvents = "auto";
+
+  shadowRoot = hostElement.attachShadow({ mode: "open" });
+
+  const style = document.createElement("style");
+  style.textContent = `
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      font-weight: 400 !important;
+      margin: 0;
+      padding: 0;
+    }
+    .menu-container {
+      position: relative;
+      background-color: #09090b;
+      color: #f4f4f5;
+      border: 1px solid #27272a;
+      border-radius: 10px;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      animation: fadeIn 0.15s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .delete-btn {
+      background-color: #ef4444;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 0.15s ease;
+    }
+    .delete-btn:hover {
+      background-color: #dc2626;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #71717a;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .close-btn:hover {
+      color: #f4f4f5;
+    }
+  `;
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "menu-container";
+  wrapper.innerHTML = `
+    <button class="delete-btn" id="webmind-delete-highlight-btn">
+      <span>🗑 Delete Highlight</span>
+    </button>
+    <button class="close-btn" id="webmind-close-menu-btn" title="Dismiss">✕</button>
+  `;
+
+  shadowRoot.appendChild(style);
+  shadowRoot.appendChild(wrapper);
+
+  (document.documentElement || document.body).appendChild(hostElement);
+
+  const deleteBtn = wrapper.querySelector<HTMLButtonElement>(
+    "#webmind-delete-highlight-btn"
+  );
+  if (deleteBtn) {
+    deleteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onDelete();
+      removeFloatingToolbar();
+    });
+  }
+
+  const closeBtn = wrapper.querySelector<HTMLButtonElement>(
+    "#webmind-close-menu-btn"
+  );
+  if (closeBtn) {
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       removeFloatingToolbar();
     });
   }

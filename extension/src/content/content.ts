@@ -1,7 +1,11 @@
 import { getActiveSelection } from "./selection";
 import { createAnchorFromRange } from "./annotations";
-import { applyHighlight } from "./highlighting";
-import { injectFloatingToolbar, removeFloatingToolbar } from "./ui";
+import { applyHighlight, removeHighlightFromDom } from "./highlighting";
+import {
+  injectFloatingToolbar,
+  injectHighlightMenu,
+  removeFloatingToolbar,
+} from "./ui";
 import { annotationStore } from "../storage/annotation-store";
 import { AnnotationColor } from "../types/annotation";
 
@@ -14,7 +18,6 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
   const active = getActiveSelection(mouseEvent);
 
   if (!active) {
-    // Clear toolbar if selection has been removed
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.toString().trim()) {
       removeFloatingToolbar();
@@ -23,8 +26,6 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
     }
     return;
   }
-
-  console.log("[WebMind Content] Text selection detected:", active.text);
 
   currentSelectionRange = active.range.cloneRange();
   currentSelectedText = active.text;
@@ -35,10 +36,7 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
       if (!currentSelectionRange || !currentSelectedText) return;
 
       try {
-        // 1. Create Anchor
         const anchor = createAnchorFromRange(currentSelectionRange);
-
-        // 2. Persist Annotation to chrome.storage.local
         const annotation = await annotationStore.create({
           url: window.location.href,
           pageTitle: document.title || window.location.hostname,
@@ -48,12 +46,8 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
           anchor,
         });
 
-        // 3. Apply DOM Range Highlight
         applyHighlight(currentSelectionRange, color, annotation.id);
 
-        console.log("[WebMind] Highlight saved successfully:", annotation.id);
-
-        // 4. Notify Background worker if available
         if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
           chrome.runtime.sendMessage({
             type: "CREATE_HIGHLIGHT",
@@ -74,9 +68,31 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
   });
 }
 
-// Listen to mouse release & keyboard selection events
-document.addEventListener("mouseup", (event: MouseEvent) => {
+// Click listener to handle both selection and existing highlight clicks
+document.addEventListener("click", (event: MouseEvent) => {
   const target = event.target as HTMLElement;
+
+  // 1. Check if clicking on an existing WebMind Highlight mark
+  if (target && target.tagName === "MARK" && target.classList.contains("webmind-highlight")) {
+    event.stopPropagation();
+    const annotationId = target.getAttribute("data-webmind-id");
+    if (annotationId) {
+      const rect = target.getBoundingClientRect();
+      injectHighlightMenu(rect, async () => {
+        removeHighlightFromDom(annotationId);
+        await annotationStore.delete(annotationId);
+        if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+          chrome.runtime.sendMessage({
+            type: "DELETE_HIGHLIGHT",
+            payload: { id: annotationId },
+          });
+        }
+      });
+    }
+    return;
+  }
+
+  // 2. Otherwise handle text selection check
   if (
     target &&
     (target.id === "webmind-toolbar-host" ||
@@ -84,6 +100,7 @@ document.addEventListener("mouseup", (event: MouseEvent) => {
   ) {
     return; // Don't re-trigger on clicking inside toolbar
   }
+
   setTimeout(() => handleSelectionCheck(event), 60);
 });
 
@@ -92,3 +109,12 @@ document.addEventListener("keyup", (event: KeyboardEvent) => {
     setTimeout(handleSelectionCheck, 60);
   }
 });
+
+// Listen for messages from Popup / Dashboard (e.g. DELETE_HIGHLIGHT)
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.type === "DELETE_HIGHLIGHT" && message.payload?.id) {
+      removeHighlightFromDom(message.payload.id);
+    }
+  });
+}

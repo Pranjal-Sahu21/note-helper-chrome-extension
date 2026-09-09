@@ -29,7 +29,7 @@ const COLOR_MAP: Record<
 export function applyHighlight(
   range: Range,
   color: AnnotationColor = "yellow",
-  annotationId?: string,
+  annotationId?: string
 ): HTMLElement[] {
   const styles = COLOR_MAP[color] || COLOR_MAP.yellow;
   const createdMarks: HTMLElement[] = [];
@@ -45,6 +45,7 @@ export function applyHighlight(
     mark.style.borderBottom = `2px solid ${styles.border}`;
     mark.style.borderRadius = "2px";
     mark.style.padding = "0 1px";
+    mark.style.cursor = "pointer";
 
     range.surroundContents(mark);
     createdMarks.push(mark);
@@ -61,6 +62,7 @@ export function applyHighlight(
       mark.style.color = styles.text;
       mark.style.borderBottom = `2px solid ${styles.border}`;
       mark.style.borderRadius = "2px";
+      mark.style.cursor = "pointer";
       mark.appendChild(fragment);
       range.insertNode(mark);
       createdMarks.push(mark);
@@ -70,4 +72,24 @@ export function applyHighlight(
   }
 
   return createdMarks;
+}
+
+export function removeHighlightFromDom(annotationId: string): boolean {
+  const marks = document.querySelectorAll<HTMLElement>(
+    `mark[data-webmind-id="${annotationId}"]`
+  );
+  if (!marks.length) return false;
+
+  marks.forEach((mark) => {
+    const parent = mark.parentNode;
+    if (parent) {
+      while (mark.firstChild) {
+        parent.insertBefore(mark.firstChild, mark);
+      }
+      parent.removeChild(mark);
+      parent.normalize();
+    }
+  });
+
+  return true;
 }
