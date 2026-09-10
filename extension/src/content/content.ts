@@ -1,5 +1,5 @@
 import { getActiveSelection } from "./selection";
-import { createAnchorFromRange } from "./annotations";
+import { createAnchorFromRange, restoreRangeFromAnchor } from "./annotations";
 import { applyHighlight, removeHighlightFromDom } from "./highlighting";
 import {
   injectFloatingToolbar,
@@ -14,7 +14,32 @@ console.log("[WebMind] Content script active on page:", window.location.href);
 let currentSelectionRange: Range | null = null;
 let currentSelectedText = "";
 
+async function restoreStoredHighlights() {
+  try {
+    const list = await annotationStore.getByUrl(window.location.href);
+    for (const ann of list) {
+      if (ann.anchor) {
+        const range = restoreRangeFromAnchor(ann.anchor);
+        if (range) {
+          applyHighlight(range, ann.color, ann.id);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[WebMind] Failed to restore page highlights:", err);
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    restoreStoredHighlights();
+  });
+} else {
+  restoreStoredHighlights();
+}
+
 function handleSelectionCheck(mouseEvent?: MouseEvent) {
+
   const active = getActiveSelection(mouseEvent);
 
   if (!active) {

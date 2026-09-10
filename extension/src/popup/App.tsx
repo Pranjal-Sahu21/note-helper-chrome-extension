@@ -11,6 +11,13 @@ import { annotationStore } from "../storage/annotation-store";
 import { Annotation } from "../types/annotation";
 import { extractDomain, truncateText } from "../lib/utils";
 
+const COLOR_ACCENTS: Record<string, string> = {
+  yellow: "border-l-2 border-l-yellow-500",
+  green: "border-l-2 border-l-green-500",
+  blue: "border-l-2 border-l-blue-500",
+  pink: "border-l-2 border-l-pink-500",
+};
+
 export default function App() {
   const [currentUrl, setCurrentUrl] = useState<string>("Loading...");
   const [currentTitle, setCurrentTitle] = useState<string>("");
@@ -139,7 +146,7 @@ export default function App() {
             {annotations.slice(0, 3).map((item) => (
               <div
                 key={item.id}
-                className="bg-zinc-900/90 border border-zinc-800/80 rounded-md p-2 text-xs font-normal"
+                className={`bg-zinc-900/90 border border-zinc-800/80 ${COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow} rounded-md p-2 text-xs font-normal`}
               >
                 <p className="text-zinc-200 line-clamp-2 font-normal">
                   {truncateText(item.selectedText, 80)}

@@ -16,7 +16,35 @@ import { extractDomain, formatDate } from "../lib/utils";
 
 type TabType = "all" | "highlights" | "notes" | "summaries";
 
+const COLOR_STYLES: Record<string, { bg: string; border: string; badgeBg: string; text: string }> = {
+  yellow: {
+    bg: "bg-yellow-500/10",
+    border: "border-yellow-500",
+    badgeBg: "bg-yellow-400",
+    text: "text-yellow-400",
+  },
+  green: {
+    bg: "bg-green-500/10",
+    border: "border-green-500",
+    badgeBg: "bg-green-400",
+    text: "text-green-400",
+  },
+  blue: {
+    bg: "bg-blue-500/10",
+    border: "border-blue-500",
+    badgeBg: "bg-blue-400",
+    text: "text-blue-400",
+  },
+  pink: {
+    bg: "bg-pink-500/10",
+    border: "border-pink-500",
+    badgeBg: "bg-pink-400",
+    text: "text-pink-400",
+  },
+};
+
 export default function App() {
+
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
@@ -155,49 +183,57 @@ export default function App() {
               <h2 className="text-lg font-normal text-white mb-4">
                 Highlights
               </h2>
-              {filteredAnnotations.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-5 transition-all hover:border-blue-500/50 font-normal"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-2 flex-1">
-                      <p className="text-sm text-zinc-200 bg-yellow-500/10 border-l-2 border-yellow-500 pl-3 py-1.5 font-normal">
-                        "{item.selectedText}"
-                      </p>
-                      {item.note && (
-                        <p className="text-xs text-blue-300 font-normal pl-3">
-                          📝 Note: {item.note}
+              {filteredAnnotations.map((item) => {
+                const colorStyle = COLOR_STYLES[item.color] || COLOR_STYLES.yellow;
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-5 transition-all hover:border-blue-500/50 font-normal"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-2 flex-1">
+                        <p className={`text-sm text-zinc-200 ${colorStyle.bg} border-l-2 ${colorStyle.border} pl-3 py-1.5 font-normal`}>
+                          "{item.selectedText}"
                         </p>
-                      )}
-                      <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal">
-                        <span>{extractDomain(item.url)}</span>
-                        <span>•</span>
-                        <span>{formatDate(item.createdAt)}</span>
+                        {item.note && (
+                          <p className="text-xs text-blue-300 font-normal pl-3">
+                            📝 Note: {item.note}
+                          </p>
+                        )}
+                        <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal">
+                          <span className="flex items-center gap-1.5 capitalize">
+                            <span className={`w-2 h-2 rounded-full ${colorStyle.badgeBg}`} />
+                            {item.color || "yellow"}
+                          </span>
+                          <span>•</span>
+                          <span>{extractDomain(item.url)}</span>
+                          <span>•</span>
+                          <span>{formatDate(item.createdAt)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 text-zinc-400 hover:text-blue-400 transition-colors"
+                          title="Jump to source URL"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                        <button
+                          onClick={() => handleDeleteAnnotation(item.id)}
+                          className="p-2 text-zinc-400 hover:text-red-400 transition-colors"
+                          title="Delete highlight"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 text-zinc-400 hover:text-blue-400 transition-colors"
-                        title="Jump to source URL"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
-                      <button
-                        onClick={() => handleDeleteAnnotation(item.id)}
-                        className="p-2 text-zinc-400 hover:text-red-400 transition-colors"
-                        title="Delete highlight"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
