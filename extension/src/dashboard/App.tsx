@@ -7,6 +7,8 @@ import {
   Sparkles,
   ExternalLink,
   Trash2,
+  Globe,
+  X,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -16,7 +18,10 @@ import { extractDomain, formatDate } from "../lib/utils";
 
 type TabType = "all" | "highlights" | "notes" | "summaries";
 
-const COLOR_STYLES: Record<string, { bg: string; border: string; badgeBg: string; text: string }> = {
+const COLOR_STYLES: Record<
+  string,
+  { bg: string; border: string; badgeBg: string; text: string }
+> = {
   yellow: {
     bg: "bg-yellow-500/10",
     border: "border-yellow-500",
@@ -43,8 +48,16 @@ const COLOR_STYLES: Record<string, { bg: string; border: string; badgeBg: string
   },
 };
 
-export default function App() {
+interface WebsiteGroup {
+  domain: string;
+  sampleUrl?: string;
+  pageTitles: string[];
+  annotations: Annotation[];
+  notes: Note[];
+  latestTimestamp: number;
+}
 
+export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
@@ -71,20 +84,87 @@ export default function App() {
     loadData();
   };
 
+  // Global search filtering across all properties
+  const q = searchQuery.toLowerCase().trim();
+
+  const matchesSearch = (text?: string) =>
+    text ? text.toLowerCase().includes(q) : false;
+
   const filteredAnnotations = annotations.filter(
     (item) =>
-      item.selectedText.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.note &&
-        item.note.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      item.url.toLowerCase().includes(searchQuery.toLowerCase()),
+      !q ||
+      matchesSearch(item.selectedText) ||
+      matchesSearch(item.note) ||
+      matchesSearch(item.pageTitle) ||
+      matchesSearch(item.url) ||
+      matchesSearch(item.color),
   );
 
   const filteredNotes = notes.filter(
     (item) =>
-      item.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.title &&
-        item.title.toLowerCase().includes(searchQuery.toLowerCase())),
+      !q ||
+      matchesSearch(item.content) ||
+      matchesSearch(item.title) ||
+      matchesSearch(item.url),
   );
+
+  // Group filtered content by domain / website
+  const groupMap: Record<string, WebsiteGroup> = {};
+
+  // 1. Group Annotations
+  if (activeTab === "all" || activeTab === "highlights") {
+    filteredAnnotations.forEach((item) => {
+      const domain = extractDomain(item.url) || "Unknown Site";
+      if (!groupMap[domain]) {
+        groupMap[domain] = {
+          domain,
+          sampleUrl: item.url,
+          pageTitles: [],
+          annotations: [],
+          notes: [],
+          latestTimestamp: item.createdAt,
+        };
+      }
+      if (
+        item.pageTitle &&
+        !groupMap[domain].pageTitles.includes(item.pageTitle)
+      ) {
+        groupMap[domain].pageTitles.push(item.pageTitle);
+      }
+      groupMap[domain].annotations.push(item);
+      if (item.createdAt > groupMap[domain].latestTimestamp) {
+        groupMap[domain].latestTimestamp = item.createdAt;
+      }
+    });
+  }
+
+  // 2. Group Notes
+  if (activeTab === "all" || activeTab === "notes") {
+    filteredNotes.forEach((item) => {
+      const domain = item.url ? extractDomain(item.url) : "General Notes";
+      if (!groupMap[domain]) {
+        groupMap[domain] = {
+          domain,
+          sampleUrl: item.url,
+          pageTitles: [],
+          annotations: [],
+          notes: [],
+          latestTimestamp: item.createdAt,
+        };
+      }
+      groupMap[domain].notes.push(item);
+      if (item.createdAt > groupMap[domain].latestTimestamp) {
+        groupMap[domain].latestTimestamp = item.createdAt;
+      }
+    });
+  }
+
+  // Sort website groups by most recent activity timestamp
+  const websiteGroups = Object.values(groupMap).sort(
+    (a, b) => b.latestTimestamp - a.latestTimestamp,
+  );
+
+  const totalResultsCount = filteredAnnotations.length + filteredNotes.length;
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-200 font-normal flex flex-col">
@@ -98,15 +178,25 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="relative w-80">
+          {/* Global Search Bar */}
+          <div className="relative w-96">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search annotations..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-10 pr-4 py-2 text-xs font-normal text-white focus:outline-none focus:border-blue-500 transition-colors"
+              placeholder="Global search (text, notes, titles, URLs, colors)..."
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-10 pr-9 py-2 text-xs font-normal text-white focus:outline-none focus:border-blue-500 transition-colors"
             />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -114,7 +204,7 @@ export default function App() {
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto w-full flex-1 p-8">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-zinc-800 mb-8 pb-3">
+        <div className="flex items-center gap-2 border-b border-zinc-800 mb-6 pb-3">
           <button
             onClick={() => setActiveTab("all")}
             className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
@@ -160,122 +250,194 @@ export default function App() {
           </button>
         </div>
 
-        {/* Content List */}
-        {activeTab === "all" &&
-          filteredAnnotations.length === 0 &&
-          filteredNotes.length === 0 && (
-            <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
-              <Brain className="w-10 h-10 text-blue-500/50 mx-auto mb-3" />
-              <h2 className="text-lg font-normal text-white mb-1">
-                No saved annotations yet
-              </h2>
-              <p className="text-xs text-zinc-400 font-normal">
-                Start highlighting text or saving notes across web pages to
-                populate your knowledge layer.
-              </p>
-            </div>
-          )}
+        {/* Global Search Status Banner */}
+        {searchQuery && (
+          <div className="flex items-center justify-between bg-blue-950/40 border border-blue-800/50 rounded-lg px-4 py-2.5 mb-6 text-xs text-blue-300 font-normal">
+            <span>
+              Found <strong>{totalResultsCount}</strong> matching result
+              {totalResultsCount !== 1 ? "s" : ""} across{" "}
+              <strong>{websiteGroups.length}</strong> website group
+              {websiteGroups.length !== 1 ? "s" : ""} for "
+              <span className="text-white">{searchQuery}</span>"
+            </span>
+            <button
+              onClick={() => setSearchQuery("")}
+              className="text-xs text-blue-400 hover:text-white underline font-normal"
+            >
+              Clear search
+            </button>
+          </div>
+        )}
 
-        {/* Highlights Section */}
-        {(activeTab === "all" || activeTab === "highlights") &&
-          filteredAnnotations.length > 0 && (
-            <div className="space-y-3 mb-10">
-              <h2 className="text-lg font-normal text-white mb-4">
-                Highlights
-              </h2>
-              {filteredAnnotations.map((item) => {
-                const colorStyle = COLOR_STYLES[item.color] || COLOR_STYLES.yellow;
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-5 transition-all hover:border-blue-500/50 font-normal"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-2 flex-1">
-                        <p className={`text-sm text-zinc-200 ${colorStyle.bg} border-l-2 ${colorStyle.border} pl-3 py-1.5 font-normal`}>
-                          "{item.selectedText}"
+        {/* Empty State */}
+        {websiteGroups.length === 0 && activeTab !== "summaries" && (
+          <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
+            <Brain className="w-10 h-10 text-blue-500/50 mx-auto mb-3" />
+            <h2 className="text-lg font-normal text-white mb-1">
+              {searchQuery
+                ? "No matching results found"
+                : "No saved annotations yet"}
+            </h2>
+            <p className="text-xs text-zinc-400 font-normal">
+              {searchQuery
+                ? "Try searching for a different keyword, title, note, or website domain."
+                : "Start highlighting text or saving notes across web pages to populate your knowledge layer."}
+            </p>
+          </div>
+        )}
+
+        {/* Website Grouped Sections */}
+        {activeTab !== "summaries" &&
+          websiteGroups.map((group) => {
+            const itemCount = group.annotations.length + group.notes.length;
+            return (
+              <div
+                key={group.domain}
+                className="bg-zinc-900/60 border border-zinc-800/90 rounded-xl p-6 mb-8 font-normal"
+              >
+                {/* Website Header */}
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4 mb-5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+                      <Globe className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <h2 className="text-base font-normal text-white tracking-tight">
+                          {group.domain}
+                        </h2>
+                        <span className="text-[11px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded-full font-normal">
+                          {itemCount} item{itemCount !== 1 ? "s" : ""}
+                        </span>
+                      </div>
+                      {group.pageTitles.length > 0 && (
+                        <p className="text-xs text-zinc-400 font-normal truncate max-w-xl mt-0.5">
+                          {group.pageTitles[0]}
                         </p>
-                        {item.note && (
-                          <p className="text-xs text-blue-300 font-normal pl-3">
-                            📝 Note: {item.note}
-                          </p>
-                        )}
-                        <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal">
-                          <span className="flex items-center gap-1.5 capitalize">
-                            <span className={`w-2 h-2 rounded-full ${colorStyle.badgeBg}`} />
-                            {item.color || "yellow"}
-                          </span>
-                          <span>•</span>
-                          <span>{extractDomain(item.url)}</span>
-                          <span>•</span>
-                          <span>{formatDate(item.createdAt)}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {group.sampleUrl && (
+                    <a
+                      href={group.sampleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-blue-400 transition-colors py-1.5 px-3 rounded-md bg-zinc-900 border border-zinc-800"
+                      title={`Visit ${group.domain}`}
+                    >
+                      <span>Visit Site</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+
+                {/* Highlights Sub-list */}
+                {group.annotations.length > 0 && (
+                  <div className="space-y-3 mb-4">
+                    <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
+                      <Highlighter className="w-3.5 h-3.5 text-yellow-400" />
+                      Highlights ({group.annotations.length})
+                    </h3>
+                    {group.annotations.map((item) => {
+                      const colorStyle =
+                        COLOR_STYLES[item.color] || COLOR_STYLES.yellow;
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/40 font-normal"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-2 flex-1">
+                              <p
+                                className={`text-sm text-zinc-200 ${colorStyle.bg} border-l-2 ${colorStyle.border} pl-3 py-1.5 font-normal`}
+                              >
+                                "{item.selectedText}"
+                              </p>
+                              {item.note && (
+                                <p className="text-xs text-blue-300 font-normal pl-3">
+                                  📝 Note: {item.note}
+                                </p>
+                              )}
+                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal">
+                                <span className="flex items-center gap-1.5 capitalize">
+                                  <span
+                                    className={`w-2 h-2 rounded-full ${colorStyle.badgeBg}`}
+                                  />
+                                  {item.color || "yellow"}
+                                </span>
+                                <span>•</span>
+                                <span>{formatDate(item.createdAt)}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
+                                title="Jump to source page"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </a>
+                              <button
+                                onClick={() => handleDeleteAnnotation(item.id)}
+                                className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                                title="Delete highlight"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Standalone Notes Sub-list */}
+                {group.notes.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
+                      <FileText className="w-3.5 h-3.5 text-blue-400" />
+                      Notes ({group.notes.length})
+                    </h3>
+                    {group.notes.map((item) => (
+                      <div
+                        key={item.id}
+                        className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/40 font-normal"
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="space-y-1 flex-1">
+                            {item.title && (
+                              <h4 className="text-sm font-normal text-white">
+                                {item.title}
+                              </h4>
+                            )}
+                            <p className="text-xs text-zinc-300 font-normal">
+                              {item.content}
+                            </p>
+                            <div className="text-[11px] text-zinc-400 pt-2 font-normal">
+                              <span>{formatDate(item.createdAt)}</span>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => handleDeleteNote(item.id)}
+                            className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                            title="Delete note"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2 text-zinc-400 hover:text-blue-400 transition-colors"
-                          title="Jump to source URL"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </a>
-                        <button
-                          onClick={() => handleDeleteAnnotation(item.id)}
-                          className="p-2 text-zinc-400 hover:text-red-400 transition-colors"
-                          title="Delete highlight"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
-          )}
-
-        {/* Notes Section */}
-        {(activeTab === "all" || activeTab === "notes") &&
-          filteredNotes.length > 0 && (
-            <div className="space-y-3 mb-10">
-              <h2 className="text-lg font-normal text-white mb-4">
-                Standalone Notes
-              </h2>
-              {filteredNotes.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-5 transition-all hover:border-blue-500/50 font-normal"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1 flex-1">
-                      {item.title && (
-                        <h3 className="text-base font-normal text-white">
-                          {item.title}
-                        </h3>
-                      )}
-                      <p className="text-xs text-zinc-300 font-normal">
-                        {item.content}
-                      </p>
-                      <div className="text-[11px] text-zinc-400 pt-2 font-normal">
-                        <span>{formatDate(item.createdAt)}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => handleDeleteNote(item.id)}
-                      className="p-2 text-zinc-400 hover:text-red-400 transition-colors"
-                      title="Delete note"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+                )}
+              </div>
+            );
+          })}
 
         {/* Summaries Empty State */}
         {activeTab === "summaries" && (
