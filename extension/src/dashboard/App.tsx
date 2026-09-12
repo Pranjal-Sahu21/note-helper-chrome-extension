@@ -20,31 +20,35 @@ type TabType = "all" | "highlights" | "notes" | "summaries";
 
 const COLOR_STYLES: Record<
   string,
-  { bg: string; border: string; badgeBg: string; text: string }
+  { bg: string; border: string; badgeBg: string; text: string; hoverBorder: string }
 > = {
   yellow: {
     bg: "bg-yellow-500/10",
     border: "border-yellow-500",
     badgeBg: "bg-yellow-400",
     text: "text-yellow-400",
+    hoverBorder: "hover:border-yellow-500/60",
   },
   green: {
     bg: "bg-green-500/10",
     border: "border-green-500",
     badgeBg: "bg-green-400",
     text: "text-green-400",
+    hoverBorder: "hover:border-green-500/60",
   },
   blue: {
     bg: "bg-blue-500/10",
     border: "border-blue-500",
     badgeBg: "bg-blue-400",
     text: "text-blue-400",
+    hoverBorder: "hover:border-blue-500/60",
   },
   pink: {
     bg: "bg-pink-500/10",
     border: "border-pink-500",
     badgeBg: "bg-pink-400",
     text: "text-pink-400",
+    hoverBorder: "hover:border-pink-500/60",
   },
 };
 
@@ -317,19 +321,6 @@ export default function App() {
                       )}
                     </div>
                   </div>
-
-                  {group.sampleUrl && (
-                    <a
-                      href={group.sampleUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-blue-400 transition-colors py-1.5 px-3 rounded-md bg-zinc-900 border border-zinc-800"
-                      title={`Visit ${group.domain}`}
-                    >
-                      <span>Visit Site</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
                 </div>
 
                 {/* Highlights Sub-list */}
@@ -345,7 +336,7 @@ export default function App() {
                       return (
                         <div
                           key={item.id}
-                          className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/40 font-normal"
+                          className={`bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all ${colorStyle.hoverBorder} font-normal`}
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="space-y-2 flex-1">
@@ -406,7 +397,7 @@ export default function App() {
                     {group.notes.map((item) => (
                       <div
                         key={item.id}
-                        className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/40 font-normal"
+                        className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/60 font-normal"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1 flex-1">
@@ -423,13 +414,26 @@ export default function App() {
                             </div>
                           </div>
 
-                          <button
-                            onClick={() => handleDeleteNote(item.id)}
-                            className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
-                            title="Delete note"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            {item.url && (
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
+                                title="Jump to source page"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </a>
+                            )}
+                            <button
+                              onClick={() => handleDeleteNote(item.id)}
+                              className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                              title="Delete note"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
