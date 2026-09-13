@@ -9,6 +9,8 @@ import {
   Trash2,
   Globe,
   X,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -66,6 +68,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   const loadData = async () => {
     const annList = await annotationStore.getAll();
@@ -88,11 +91,22 @@ export default function App() {
     loadData();
   };
 
-  // Global search filtering across all properties
+  const toggleGroupExpanded = (domain: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [domain]: !prev[domain] }));
+  };
+
+  // Global search filtering across text, notes, titles, URLs, colors, and date
   const q = searchQuery.toLowerCase().trim();
 
   const matchesSearch = (text?: string) =>
     text ? text.toLowerCase().includes(q) : false;
+
+  const matchesDate = (timestamp: number) => {
+    if (!q) return false;
+    const formatted = formatDate(timestamp).toLowerCase();
+    const iso = new Date(timestamp).toISOString().toLowerCase();
+    return formatted.includes(q) || iso.includes(q);
+  };
 
   const filteredAnnotations = annotations.filter(
     (item) =>
@@ -101,7 +115,8 @@ export default function App() {
       matchesSearch(item.note) ||
       matchesSearch(item.pageTitle) ||
       matchesSearch(item.url) ||
-      matchesSearch(item.color),
+      matchesSearch(item.color) ||
+      matchesDate(item.createdAt),
   );
 
   const filteredNotes = notes.filter(
@@ -109,7 +124,8 @@ export default function App() {
       !q ||
       matchesSearch(item.content) ||
       matchesSearch(item.title) ||
-      matchesSearch(item.url),
+      matchesSearch(item.url) ||
+      matchesDate(item.createdAt),
   );
 
   // Group filtered content by domain / website
@@ -189,7 +205,7 @@ export default function App() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Global search (text, notes, titles, URLs, colors)..."
+              placeholder="Search text, notes, titles, URLs, colors, dates..."
               className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-10 pr-9 py-2 text-xs font-normal text-white focus:outline-none focus:border-blue-500 transition-colors"
             />
             {searchQuery && (
@@ -284,7 +300,7 @@ export default function App() {
             </h2>
             <p className="text-xs text-zinc-400 font-normal">
               {searchQuery
-                ? "Try searching for a different keyword, title, note, or website domain."
+                ? "Try searching for a different keyword, date, title, note, or website domain."
                 : "Start highlighting text or saving notes across web pages to populate your knowledge layer."}
             </p>
           </div>
@@ -293,7 +309,23 @@ export default function App() {
         {/* Website Grouped Sections */}
         {activeTab !== "summaries" &&
           websiteGroups.map((group) => {
-            const itemCount = group.annotations.length + group.notes.length;
+            const totalGroupItems =
+              group.annotations.length + group.notes.length;
+            const isExpanded = !!expandedGroups[group.domain];
+
+            // Limit items to 3 when not expanded (if group has > 3 items)
+            let displayedAnnotations = group.annotations;
+            let displayedNotes = group.notes;
+
+            if (!isExpanded && totalGroupItems > 3) {
+              displayedAnnotations = group.annotations.slice(0, 3);
+              const remainingSlotCount = 3 - displayedAnnotations.length;
+              displayedNotes =
+                remainingSlotCount > 0
+                  ? group.notes.slice(0, remainingSlotCount)
+                  : [];
+            }
+
             return (
               <div
                 key={group.domain}
@@ -311,7 +343,7 @@ export default function App() {
                           {group.domain}
                         </h2>
                         <span className="text-[11px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded-full font-normal">
-                          {itemCount} item{itemCount !== 1 ? "s" : ""}
+                          {totalGroupItems} item{totalGroupItems !== 1 ? "s" : ""}
                         </span>
                       </div>
                       {group.pageTitles.length > 0 && (
@@ -324,13 +356,13 @@ export default function App() {
                 </div>
 
                 {/* Highlights Sub-list */}
-                {group.annotations.length > 0 && (
+                {displayedAnnotations.length > 0 && (
                   <div className="space-y-3 mb-4">
                     <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
                       <Highlighter className="w-3.5 h-3.5 text-yellow-400" />
                       Highlights ({group.annotations.length})
                     </h3>
-                    {group.annotations.map((item) => {
+                    {displayedAnnotations.map((item) => {
                       const colorStyle =
                         COLOR_STYLES[item.color] || COLOR_STYLES.yellow;
                       return (
@@ -388,13 +420,13 @@ export default function App() {
                 )}
 
                 {/* Standalone Notes Sub-list */}
-                {group.notes.length > 0 && (
+                {displayedNotes.length > 0 && (
                   <div className="space-y-3">
                     <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
                       <FileText className="w-3.5 h-3.5 text-blue-400" />
                       Notes ({group.notes.length})
                     </h3>
-                    {group.notes.map((item) => (
+                    {displayedNotes.map((item) => (
                       <div
                         key={item.id}
                         className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/60 font-normal"
@@ -439,6 +471,31 @@ export default function App() {
                     ))}
                   </div>
                 )}
+
+                {/* Show More / Show Less Toggle Button */}
+                {totalGroupItems > 3 && (
+                  <div className="pt-4 border-t border-zinc-800/60 mt-4 flex justify-center">
+                    <button
+                      onClick={() => toggleGroupExpanded(group.domain)}
+                      className="flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 font-normal py-1.5 px-4 rounded-md bg-zinc-900/80 border border-zinc-800 hover:border-blue-500/40 transition-colors"
+                    >
+                      {isExpanded ? (
+                        <>
+                          <span>Show Less</span>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            Show More ({totalGroupItems - 3} more item
+                            {totalGroupItems - 3 !== 1 ? "s" : ""})
+                          </span>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -456,3 +513,4 @@ export default function App() {
     </div>
   );
 }
+
