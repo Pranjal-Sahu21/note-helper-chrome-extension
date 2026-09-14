@@ -52,6 +52,13 @@ const COLOR_STYLES: Record<
     text: "text-pink-400",
     hoverBorder: "hover:border-pink-500/60",
   },
+  orange: {
+    bg: "bg-orange-500/10",
+    border: "border-orange-500",
+    badgeBg: "bg-orange-400",
+    text: "text-orange-400",
+    hoverBorder: "hover:border-orange-500/60",
+  },
 };
 
 interface WebsiteGroup {

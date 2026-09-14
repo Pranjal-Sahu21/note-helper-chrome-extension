@@ -1,4 +1,4 @@
-export type AnnotationColor = "yellow" | "green" | "blue" | "pink";
+export type AnnotationColor = "yellow" | "green" | "blue" | "pink" | "orange";
 
 export interface AnnotationAnchor {
   startContainerPath: string;

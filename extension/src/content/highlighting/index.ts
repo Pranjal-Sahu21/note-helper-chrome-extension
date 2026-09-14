@@ -24,6 +24,11 @@ const COLOR_MAP: Record<
     text: "inherit",
     border: "rgba(236, 72, 153, 0.6)",
   },
+  orange: {
+    bg: "rgba(249, 115, 22, 0.35)",
+    text: "inherit",
+    border: "rgba(234, 88, 12, 0.6)",
+  },
 };
 
 export function applyHighlight(

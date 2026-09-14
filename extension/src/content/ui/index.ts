@@ -30,10 +30,10 @@ export function injectFloatingToolbar(
   }
   if (top < 10) top = 10;
 
-  let left = rect.left + scrollX + rect.width / 2 - 110;
+  let left = rect.left + scrollX + rect.width / 2 - 135;
   if (left < 10) left = 10;
-  if (left + 240 > window.innerWidth + scrollX) {
-    left = window.innerWidth + scrollX - 250;
+  if (left + 280 > window.innerWidth + scrollX) {
+    left = window.innerWidth + scrollX - 290;
   }
 
   hostElement = document.createElement("div");
@@ -96,6 +96,7 @@ export function injectFloatingToolbar(
     .green { background-color: #4ade80; }
     .blue { background-color: #60a5fa; }
     .pink { background-color: #f472b6; }
+    .orange { background-color: #f97316; }
     .divider {
       width: 1px;
       height: 18px;
@@ -141,6 +142,7 @@ export function injectFloatingToolbar(
       <button class="color-btn green" data-color="green" title="Green"></button>
       <button class="color-btn blue" data-color="blue" title="Blue"></button>
       <button class="color-btn pink" data-color="pink" title="Pink"></button>
+      <button class="color-btn orange" data-color="orange" title="Orange"></button>
     </div>
     <div class="divider"></div>
     <button class="btn" id="webmind-save-btn">

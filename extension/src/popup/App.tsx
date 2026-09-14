@@ -16,6 +16,7 @@ const COLOR_ACCENTS: Record<string, string> = {
   green: "border-l-2 border-l-green-500",
   blue: "border-l-2 border-l-blue-500",
   pink: "border-l-2 border-l-pink-500",
+  orange: "border-l-2 border-l-orange-500",
 };
 
 export default function App() {
