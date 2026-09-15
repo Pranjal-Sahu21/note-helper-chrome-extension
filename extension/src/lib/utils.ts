@@ -20,3 +20,14 @@ export function truncateText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength) + "...";
 }
+
+export function extractRoute(url?: string): string {
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    const route = parsed.pathname + parsed.search;
+    return route && route !== "/" ? route : "";
+  } catch {
+    return "";
+  }
+}

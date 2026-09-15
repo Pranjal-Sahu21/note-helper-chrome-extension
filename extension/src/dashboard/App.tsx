@@ -16,7 +16,7 @@ import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
-import { extractDomain, formatDate } from "../lib/utils";
+import { extractDomain, formatDate, extractRoute } from "../lib/utils";
 
 type TabType = "all" | "highlights" | "notes" | "summaries";
 
@@ -389,13 +389,21 @@ export default function App() {
                                   📝 Note: {item.note}
                                 </p>
                               )}
-                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal">
+                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal flex-wrap">
                                 <span className="flex items-center gap-1.5 capitalize">
                                   <span
                                     className={`w-2 h-2 rounded-full ${colorStyle.badgeBg}`}
                                   />
                                   {item.color || "yellow"}
                                 </span>
+                                {extractRoute(item.url) && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="truncate max-w-md" title={item.url}>
+                                      {extractRoute(item.url)}
+                                    </span>
+                                  </>
+                                )}
                                 <span>•</span>
                                 <span>{formatDate(item.createdAt)}</span>
                               </div>
@@ -448,7 +456,15 @@ export default function App() {
                             <p className="text-xs text-zinc-300 font-normal">
                               {item.content}
                             </p>
-                            <div className="text-[11px] text-zinc-400 pt-2 font-normal">
+                            <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-2 font-normal flex-wrap">
+                              {extractRoute(item.url) && (
+                                <>
+                                  <span className="truncate max-w-md" title={item.url}>
+                                    {extractRoute(item.url)}
+                                  </span>
+                                  <span>•</span>
+                                </>
+                              )}
                               <span>{formatDate(item.createdAt)}</span>
                             </div>
                           </div>
