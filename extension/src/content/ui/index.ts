@@ -13,16 +13,75 @@ export interface ToolbarCallbacks {
 let hostElement: HTMLElement | null = null;
 let shadowRoot: ShadowRoot | null = null;
 
+function makeDraggable(containerEl: HTMLElement, hostEl: HTMLElement): void {
+  let isDragging = false;
+  let startX = 0;
+  let startY = 0;
+  let initialLeft = 0;
+  let initialTop = 0;
+
+  const onMouseDown = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    // Don't drag if clicking interactive buttons or inputs
+    if (target.closest("button") || target.closest("input")) return;
+
+    isDragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+
+    const currentLeftStr = hostEl.style.left.replace("px", "");
+    const currentTopStr = hostEl.style.top.replace("px", "");
+    initialLeft = parseFloat(currentLeftStr) || 0;
+    initialTop = parseFloat(currentTopStr) || 0;
+
+    containerEl.style.cursor = "grabbing";
+    e.preventDefault();
+    e.stopPropagation();
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      if (!isDragging) return;
+      moveEvent.preventDefault();
+      moveEvent.stopPropagation();
+
+      const deltaX = moveEvent.clientX - startX;
+      const deltaY = moveEvent.clientY - startY;
+
+      hostEl.style.left = `${initialLeft + deltaX}px`;
+      hostEl.style.top = `${initialTop + deltaY}px`;
+    };
+
+    const onMouseUp = (upEvent: MouseEvent) => {
+      upEvent.preventDefault();
+      upEvent.stopPropagation();
+      isDragging = false;
+      containerEl.style.cursor = "grab";
+      document.removeEventListener("mousemove", onMouseMove, true);
+      document.removeEventListener("mouseup", onMouseUp, true);
+    };
+
+    document.addEventListener("mousemove", onMouseMove, true);
+    document.addEventListener("mouseup", onMouseUp, true);
+  };
+
+  containerEl.addEventListener("mousedown", onMouseDown);
+}
+
 export function injectFloatingToolbar(
   rect: DOMRect,
-  callbacks: ToolbarCallbacks
+  callbacks: ToolbarCallbacks,
 ): HTMLElement {
   removeFloatingToolbar();
 
   const scrollY =
-    window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    window.scrollY ||
+    window.pageYOffset ||
+    document.documentElement.scrollTop ||
+    0;
   const scrollX =
-    window.scrollX || window.pageXOffset || document.documentElement.scrollLeft || 0;
+    window.scrollX ||
+    window.pageXOffset ||
+    document.documentElement.scrollLeft ||
+    0;
 
   let top = rect.top + scrollY - 52;
   if (top < scrollY + 10) {
@@ -30,10 +89,10 @@ export function injectFloatingToolbar(
   }
   if (top < 10) top = 10;
 
-  let left = rect.left + scrollX + rect.width / 2 - 135;
+  let left = rect.left + scrollX + rect.width / 2 - 145;
   if (left < 10) left = 10;
-  if (left + 280 > window.innerWidth + scrollX) {
-    left = window.innerWidth + scrollX - 290;
+  if (left + 290 > window.innerWidth + scrollX) {
+    left = window.innerWidth + scrollX - 300;
   }
 
   hostElement = document.createElement("div");
@@ -68,10 +127,26 @@ export function injectFloatingToolbar(
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
       animation: fadeIn 0.15s ease-out;
       pointer-events: auto;
+      cursor: grab;
+      user-select: none;
     }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+    .drag-handle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      padding: 2px 4px;
+      color: #71717a;
+      border-radius: 4px;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .drag-handle:hover {
+      color: #f4f4f5;
+      background-color: #27272a;
     }
     .color-picker {
       display: flex;
@@ -137,6 +212,17 @@ export function injectFloatingToolbar(
   const wrapper = document.createElement("div");
   wrapper.className = "toolbar-container";
   wrapper.innerHTML = `
+    <div class="drag-handle" title="Drag to move toolbar">
+      <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
+        <circle cx="2.5" cy="2.5" r="1.2"/>
+        <circle cx="7.5" cy="2.5" r="1.2"/>
+        <circle cx="2.5" cy="7" r="1.2"/>
+        <circle cx="7.5" cy="7" r="1.2"/>
+        <circle cx="2.5" cy="11.5" r="1.2"/>
+        <circle cx="7.5" cy="11.5" r="1.2"/>
+      </svg>
+    </div>
+    <div class="divider"></div>
     <div class="color-picker">
       <button class="color-btn yellow active" data-color="yellow" title="Yellow"></button>
       <button class="color-btn green" data-color="green" title="Green"></button>
@@ -156,6 +242,9 @@ export function injectFloatingToolbar(
 
   (document.documentElement || document.body).appendChild(hostElement);
 
+  // Enable dragging
+  makeDraggable(wrapper, hostElement);
+
   const colorBtns = wrapper.querySelectorAll<HTMLButtonElement>(".color-btn");
   colorBtns.forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -167,7 +256,8 @@ export function injectFloatingToolbar(
     });
   });
 
-  const saveBtn = wrapper.querySelector<HTMLButtonElement>("#webmind-save-btn");
+  const saveBtn =
+    wrapper.querySelector<HTMLButtonElement>("#webmind-save-btn");
   if (saveBtn) {
     saveBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -176,7 +266,8 @@ export function injectFloatingToolbar(
     });
   }
 
-  const closeBtn = wrapper.querySelector<HTMLButtonElement>("#webmind-close-btn");
+  const closeBtn =
+    wrapper.querySelector<HTMLButtonElement>("#webmind-close-btn");
   if (closeBtn) {
     closeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -190,14 +281,20 @@ export function injectFloatingToolbar(
 
 export function injectHighlightMenu(
   rect: DOMRect,
-  onDelete: () => void
+  onDelete: () => void,
 ): HTMLElement {
   removeFloatingToolbar();
 
   const scrollY =
-    window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    window.scrollY ||
+    window.pageYOffset ||
+    document.documentElement.scrollTop ||
+    0;
   const scrollX =
-    window.scrollX || window.pageXOffset || document.documentElement.scrollLeft || 0;
+    window.scrollX ||
+    window.pageXOffset ||
+    document.documentElement.scrollLeft ||
+    0;
 
   let top = rect.top + scrollY - 44;
   if (top < scrollY + 10) {
@@ -239,10 +336,20 @@ export function injectHighlightMenu(
       gap: 6px;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
       animation: fadeIn 0.15s ease-out;
+      cursor: grab;
+      user-select: none;
     }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+    .drag-handle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      padding: 2px;
+      color: #71717a;
     }
     .delete-btn {
       background-color: #ef4444;
@@ -277,6 +384,16 @@ export function injectHighlightMenu(
   const wrapper = document.createElement("div");
   wrapper.className = "menu-container";
   wrapper.innerHTML = `
+    <div class="drag-handle" title="Drag to move menu">
+      <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
+        <circle cx="2" cy="2" r="1"/>
+        <circle cx="6" cy="2" r="1"/>
+        <circle cx="2" cy="6" r="1"/>
+        <circle cx="6" cy="6" r="1"/>
+        <circle cx="2" cy="10" r="1"/>
+        <circle cx="6" cy="10" r="1"/>
+      </svg>
+    </div>
     <button class="delete-btn" id="webmind-delete-highlight-btn">
       <span>🗑 Delete Highlight</span>
     </button>
@@ -288,8 +405,11 @@ export function injectHighlightMenu(
 
   (document.documentElement || document.body).appendChild(hostElement);
 
+  // Enable dragging
+  makeDraggable(wrapper, hostElement);
+
   const deleteBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-delete-highlight-btn"
+    "#webmind-delete-highlight-btn",
   );
   if (deleteBtn) {
     deleteBtn.addEventListener("click", (e) => {
@@ -300,7 +420,7 @@ export function injectHighlightMenu(
   }
 
   const closeBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-close-menu-btn"
+    "#webmind-close-menu-btn",
   );
   if (closeBtn) {
     closeBtn.addEventListener("click", (e) => {
