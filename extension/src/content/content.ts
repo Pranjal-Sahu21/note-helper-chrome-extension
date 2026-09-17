@@ -5,6 +5,7 @@ import {
   injectFloatingToolbar,
   injectHighlightMenu,
   removeFloatingToolbar,
+  isToolbarActiveAndFocused,
 } from "./ui";
 import { annotationStore } from "../storage/annotation-store";
 import { AnnotationColor } from "../types/annotation";
@@ -39,6 +40,9 @@ if (document.readyState === "loading") {
 }
 
 function handleSelectionCheck(mouseEvent?: MouseEvent) {
+  if (isToolbarActiveAndFocused()) {
+    return;
+  }
 
   const active = getActiveSelection(mouseEvent);
 
@@ -138,7 +142,13 @@ document.addEventListener("click", (event: MouseEvent) => {
 });
 
 document.addEventListener("keyup", (event: KeyboardEvent) => {
-  if (event.key === "Shift" || event.key.startsWith("Arrow")) {
+  if (isToolbarActiveAndFocused()) return;
+  if (
+    event.key === "Shift" ||
+    event.key === "Control" ||
+    event.key === "Alt" ||
+    event.key.startsWith("Arrow")
+  ) {
     setTimeout(handleSelectionCheck, 60);
   }
 });

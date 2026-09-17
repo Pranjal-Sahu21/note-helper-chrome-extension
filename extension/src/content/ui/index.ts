@@ -331,6 +331,11 @@ export function injectFloatingToolbar(
   );
 
   if (noteToggleBtn && noteContainer && noteInput) {
+    const stopKeyProp = (e: Event) => e.stopPropagation();
+    noteInput.addEventListener("keydown", stopKeyProp);
+    noteInput.addEventListener("keyup", stopKeyProp);
+    noteInput.addEventListener("keypress", stopKeyProp);
+
     noteToggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       isNoteOpen = !isNoteOpen;
@@ -585,6 +590,11 @@ export function injectHighlightMenu(
   );
 
   if (editNoteBtn && noteEditorBox && noteTextarea && saveNoteBtn) {
+    const stopKeyProp = (e: Event) => e.stopPropagation();
+    noteTextarea.addEventListener("keydown", stopKeyProp);
+    noteTextarea.addEventListener("keyup", stopKeyProp);
+    noteTextarea.addEventListener("keypress", stopKeyProp);
+
     editNoteBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       isNoteEditorOpen = !isNoteEditorOpen;
@@ -628,6 +638,20 @@ export function injectHighlightMenu(
   }
 
   return hostElement;
+}
+
+export function isToolbarActiveAndFocused(): boolean {
+  if (!hostElement) return false;
+  if (
+    document.activeElement === hostElement ||
+    hostElement.contains(document.activeElement)
+  ) {
+    return true;
+  }
+  if (shadowRoot && shadowRoot.activeElement) {
+    return true;
+  }
+  return false;
 }
 
 export function removeFloatingToolbar(): void {
