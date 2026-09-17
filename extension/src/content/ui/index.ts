@@ -10,6 +10,12 @@ export interface ToolbarCallbacks {
   onClose: () => void;
 }
 
+export interface HighlightMenuOptions {
+  currentNote?: string;
+  onDelete: () => void;
+  onSaveNote: (note: string) => void;
+}
+
 let hostElement: HTMLElement | null = null;
 let shadowRoot: ShadowRoot | null = null;
 
@@ -22,8 +28,13 @@ function makeDraggable(containerEl: HTMLElement, hostEl: HTMLElement): void {
 
   const onMouseDown = (e: MouseEvent) => {
     const target = e.target as HTMLElement;
-    // Don't drag if clicking interactive buttons or inputs
-    if (target.closest("button") || target.closest("input")) return;
+    // Don't drag if clicking interactive buttons, textareas, or inputs
+    if (
+      target.closest("button") ||
+      target.closest("input") ||
+      target.closest("textarea")
+    )
+      return;
 
     isDragging = true;
     startX = e.clientX;
@@ -83,16 +94,16 @@ export function injectFloatingToolbar(
     document.documentElement.scrollLeft ||
     0;
 
-  let top = rect.top + scrollY - 52;
+  let top = rect.top + scrollY - 56;
   if (top < scrollY + 10) {
     top = rect.bottom + scrollY + 10;
   }
   if (top < 10) top = 10;
 
-  let left = rect.left + scrollX + rect.width / 2 - 145;
+  let left = rect.left + scrollX + rect.width / 2 - 160;
   if (left < 10) left = 10;
-  if (left + 290 > window.innerWidth + scrollX) {
-    left = window.innerWidth + scrollX - 300;
+  if (left + 330 > window.innerWidth + scrollX) {
+    left = window.innerWidth + scrollX - 340;
   }
 
   hostElement = document.createElement("div");
@@ -122,13 +133,18 @@ export function injectFloatingToolbar(
       border-radius: 12px;
       padding: 6px 10px;
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 6px;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
       animation: fadeIn 0.15s ease-out;
       pointer-events: auto;
       cursor: grab;
       user-select: none;
+    }
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
@@ -193,6 +209,24 @@ export function injectFloatingToolbar(
     .btn:hover {
       background-color: #1d4ed8;
     }
+    .secondary-btn {
+      background-color: #18181b;
+      color: #a1a1aa;
+      border: 1px solid #27272a;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .secondary-btn:hover, .secondary-btn.active {
+      color: #ffffff;
+      border-color: #3f3f46;
+      background-color: #27272a;
+    }
     .close-btn {
       background: none;
       border: none;
@@ -205,36 +239,66 @@ export function injectFloatingToolbar(
     .close-btn:hover {
       color: #f4f4f5;
     }
+    .note-input-container {
+      display: none;
+      width: 100%;
+      padding-top: 4px;
+    }
+    .note-input-container.open {
+      display: flex;
+    }
+    .note-input {
+      width: 100%;
+      background-color: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 6px;
+      padding: 5px 8px;
+      color: #ffffff;
+      font-size: 11px;
+      outline: none;
+    }
+    .note-input:focus {
+      border-color: #2563eb;
+    }
   `;
 
   let selectedColor: AnnotationColor = "yellow";
+  let isNoteOpen = false;
 
   const wrapper = document.createElement("div");
   wrapper.className = "toolbar-container";
   wrapper.innerHTML = `
-    <div class="drag-handle" title="Drag to move toolbar">
-      <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
-        <circle cx="2.5" cy="2.5" r="1.2"/>
-        <circle cx="7.5" cy="2.5" r="1.2"/>
-        <circle cx="2.5" cy="7" r="1.2"/>
-        <circle cx="7.5" cy="7" r="1.2"/>
-        <circle cx="2.5" cy="11.5" r="1.2"/>
-        <circle cx="7.5" cy="11.5" r="1.2"/>
-      </svg>
+    <div class="toolbar-row">
+      <div class="drag-handle" title="Drag to move toolbar">
+        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
+          <circle cx="2.5" cy="2.5" r="1.2"/>
+          <circle cx="7.5" cy="2.5" r="1.2"/>
+          <circle cx="2.5" cy="7" r="1.2"/>
+          <circle cx="7.5" cy="7" r="1.2"/>
+          <circle cx="2.5" cy="11.5" r="1.2"/>
+          <circle cx="7.5" cy="11.5" r="1.2"/>
+        </svg>
+      </div>
+      <div class="divider"></div>
+      <div class="color-picker">
+        <button class="color-btn yellow active" data-color="yellow" title="Yellow"></button>
+        <button class="color-btn green" data-color="green" title="Green"></button>
+        <button class="color-btn blue" data-color="blue" title="Blue"></button>
+        <button class="color-btn pink" data-color="pink" title="Pink"></button>
+        <button class="color-btn orange" data-color="orange" title="Orange"></button>
+      </div>
+      <div class="divider"></div>
+      <button class="secondary-btn" id="webmind-toggle-note-btn" title="Add Note">
+        <span>📝 Note</span>
+      </button>
+      <button class="btn" id="webmind-save-btn">
+        <span>Highlight</span>
+      </button>
+      <button class="close-btn" id="webmind-close-btn" title="Dismiss">✕</button>
     </div>
-    <div class="divider"></div>
-    <div class="color-picker">
-      <button class="color-btn yellow active" data-color="yellow" title="Yellow"></button>
-      <button class="color-btn green" data-color="green" title="Green"></button>
-      <button class="color-btn blue" data-color="blue" title="Blue"></button>
-      <button class="color-btn pink" data-color="pink" title="Pink"></button>
-      <button class="color-btn orange" data-color="orange" title="Orange"></button>
+    <div class="note-input-container" id="webmind-note-container">
+      <input type="text" class="note-input" id="webmind-note-input" placeholder="Type an optional note..." />
     </div>
-    <div class="divider"></div>
-    <button class="btn" id="webmind-save-btn">
-      <span>Highlight</span>
-    </button>
-    <button class="close-btn" id="webmind-close-btn" title="Dismiss">✕</button>
   `;
 
   shadowRoot.appendChild(style);
@@ -256,12 +320,38 @@ export function injectFloatingToolbar(
     });
   });
 
+  const noteToggleBtn = wrapper.querySelector<HTMLButtonElement>(
+    "#webmind-toggle-note-btn",
+  );
+  const noteContainer = wrapper.querySelector<HTMLDivElement>(
+    "#webmind-note-container",
+  );
+  const noteInput = wrapper.querySelector<HTMLInputElement>(
+    "#webmind-note-input",
+  );
+
+  if (noteToggleBtn && noteContainer && noteInput) {
+    noteToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      isNoteOpen = !isNoteOpen;
+      if (isNoteOpen) {
+        noteContainer.classList.add("open");
+        noteToggleBtn.classList.add("active");
+        setTimeout(() => noteInput.focus(), 50);
+      } else {
+        noteContainer.classList.remove("open");
+        noteToggleBtn.classList.remove("active");
+      }
+    });
+  }
+
   const saveBtn =
     wrapper.querySelector<HTMLButtonElement>("#webmind-save-btn");
   if (saveBtn) {
     saveBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      callbacks.onSave(selectedColor);
+      const noteVal = noteInput ? noteInput.value.trim() : "";
+      callbacks.onSave(selectedColor, noteVal || undefined);
       removeFloatingToolbar();
     });
   }
@@ -281,7 +371,7 @@ export function injectFloatingToolbar(
 
 export function injectHighlightMenu(
   rect: DOMRect,
-  onDelete: () => void,
+  options: HighlightMenuOptions,
 ): HTMLElement {
   removeFloatingToolbar();
 
@@ -296,13 +386,13 @@ export function injectHighlightMenu(
     document.documentElement.scrollLeft ||
     0;
 
-  let top = rect.top + scrollY - 44;
+  let top = rect.top + scrollY - 50;
   if (top < scrollY + 10) {
     top = rect.bottom + scrollY + 8;
   }
   if (top < 10) top = 10;
 
-  let left = rect.left + scrollX + rect.width / 2 - 70;
+  let left = rect.left + scrollX + rect.width / 2 - 100;
   if (left < 10) left = 10;
 
   hostElement = document.createElement("div");
@@ -329,15 +419,21 @@ export function injectHighlightMenu(
       background-color: #09090b;
       color: #f4f4f5;
       border: 1px solid #27272a;
-      border-radius: 10px;
-      padding: 5px 8px;
+      border-radius: 12px;
+      padding: 6px 10px;
       display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 6px;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
       animation: fadeIn 0.15s ease-out;
       cursor: grab;
       user-select: none;
+      min-width: 180px;
+    }
+    .menu-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
@@ -350,6 +446,22 @@ export function injectHighlightMenu(
       cursor: grab;
       padding: 2px;
       color: #71717a;
+    }
+    .btn {
+      background-color: #27272a;
+      color: #f4f4f5;
+      border: 1px solid #3f3f46;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 0.15s ease;
+    }
+    .btn:hover, .btn.active {
+      background-color: #3f3f46;
     }
     .delete-btn {
       background-color: #ef4444;
@@ -379,25 +491,76 @@ export function injectHighlightMenu(
     .close-btn:hover {
       color: #f4f4f5;
     }
+    .edit-note-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 4px;
+      border-t: 1px solid #27272a;
+    }
+    .edit-note-box.open {
+      display: flex;
+    }
+    .note-textarea {
+      width: 100%;
+      min-height: 50px;
+      background-color: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: #ffffff;
+      font-size: 11px;
+      resize: vertical;
+      outline: none;
+    }
+    .note-textarea:focus {
+      border-color: #2563eb;
+    }
+    .save-note-btn {
+      align-self: flex-end;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .save-note-btn:hover {
+      background-color: #1d4ed8;
+    }
   `;
+
+  let isNoteEditorOpen = false;
 
   const wrapper = document.createElement("div");
   wrapper.className = "menu-container";
   wrapper.innerHTML = `
-    <div class="drag-handle" title="Drag to move menu">
-      <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
-        <circle cx="2" cy="2" r="1"/>
-        <circle cx="6" cy="2" r="1"/>
-        <circle cx="2" cy="6" r="1"/>
-        <circle cx="6" cy="6" r="1"/>
-        <circle cx="2" cy="10" r="1"/>
-        <circle cx="6" cy="10" r="1"/>
-      </svg>
+    <div class="menu-row">
+      <div class="drag-handle" title="Drag to move menu">
+        <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
+          <circle cx="2" cy="2" r="1"/>
+          <circle cx="6" cy="2" r="1"/>
+          <circle cx="2" cy="6" r="1"/>
+          <circle cx="6" cy="6" r="1"/>
+          <circle cx="2" cy="10" r="1"/>
+          <circle cx="6" cy="10" r="1"/>
+        </svg>
+      </div>
+      <button class="btn" id="webmind-edit-note-btn">
+        <span>📝 Note</span>
+      </button>
+      <button class="delete-btn" id="webmind-delete-highlight-btn">
+        <span>🗑 Delete</span>
+      </button>
+      <button class="close-btn" id="webmind-close-menu-btn" title="Dismiss">✕</button>
     </div>
-    <button class="delete-btn" id="webmind-delete-highlight-btn">
-      <span>🗑 Delete Highlight</span>
-    </button>
-    <button class="close-btn" id="webmind-close-menu-btn" title="Dismiss">✕</button>
+    <div class="edit-note-box" id="webmind-note-editor">
+      <textarea class="note-textarea" id="webmind-note-textarea" placeholder="Add or edit note...">${
+        options.currentNote || ""
+      }</textarea>
+      <button class="save-note-btn" id="webmind-save-note-btn">Save Note</button>
+    </div>
   `;
 
   shadowRoot.appendChild(style);
@@ -408,13 +571,48 @@ export function injectHighlightMenu(
   // Enable dragging
   makeDraggable(wrapper, hostElement);
 
+  const editNoteBtn = wrapper.querySelector<HTMLButtonElement>(
+    "#webmind-edit-note-btn",
+  );
+  const noteEditorBox = wrapper.querySelector<HTMLDivElement>(
+    "#webmind-note-editor",
+  );
+  const noteTextarea = wrapper.querySelector<HTMLTextAreaElement>(
+    "#webmind-note-textarea",
+  );
+  const saveNoteBtn = wrapper.querySelector<HTMLButtonElement>(
+    "#webmind-save-note-btn",
+  );
+
+  if (editNoteBtn && noteEditorBox && noteTextarea && saveNoteBtn) {
+    editNoteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      isNoteEditorOpen = !isNoteEditorOpen;
+      if (isNoteEditorOpen) {
+        noteEditorBox.classList.add("open");
+        editNoteBtn.classList.add("active");
+        setTimeout(() => noteTextarea.focus(), 50);
+      } else {
+        noteEditorBox.classList.remove("open");
+        editNoteBtn.classList.remove("active");
+      }
+    });
+
+    saveNoteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const updatedNote = noteTextarea.value.trim();
+      options.onSaveNote(updatedNote);
+      removeFloatingToolbar();
+    });
+  }
+
   const deleteBtn = wrapper.querySelector<HTMLButtonElement>(
     "#webmind-delete-highlight-btn",
   );
   if (deleteBtn) {
     deleteBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      onDelete();
+      options.onDelete();
       removeFloatingToolbar();
     });
   }

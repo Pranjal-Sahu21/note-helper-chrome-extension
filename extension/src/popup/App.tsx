@@ -8,7 +8,9 @@ import {
   Brain,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
+import { noteStore } from "../storage/note-store";
 import { Annotation } from "../types/annotation";
+import { Note } from "../types/note";
 import { extractDomain, truncateText } from "../lib/utils";
 
 const COLOR_ACCENTS: Record<string, string> = {
@@ -23,6 +25,26 @@ export default function App() {
   const [currentUrl, setCurrentUrl] = useState<string>("Loading...");
   const [currentTitle, setCurrentTitle] = useState<string>("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+
+  // Note composer state
+  const [isCreatingNote, setIsCreatingNote] = useState<boolean>(false);
+  const [noteTitle, setNoteTitle] = useState<string>("");
+  const [noteContent, setNoteContent] = useState<string>("");
+
+  const loadData = async (targetUrl?: string) => {
+    if (targetUrl && targetUrl !== "https://example.com") {
+      const annList = await annotationStore.getByUrl(targetUrl);
+      const noteList = await noteStore.getByUrl(targetUrl);
+      setAnnotations(annList);
+      setNotes(noteList);
+    } else {
+      const annList = await annotationStore.getAll();
+      const noteList = await noteStore.getAll();
+      setAnnotations(annList);
+      setNotes(noteList);
+    }
+  };
 
   useEffect(() => {
     if (typeof chrome !== "undefined" && chrome.tabs?.query) {
@@ -31,18 +53,32 @@ export default function App() {
         if (activeTab?.url) {
           setCurrentUrl(activeTab.url);
           setCurrentTitle(activeTab.title || "");
-          annotationStore.getByUrl(activeTab.url).then(setAnnotations);
+          loadData(activeTab.url);
         } else {
           setCurrentUrl("https://example.com");
           setCurrentTitle("Example Webpage");
+          loadData();
         }
       });
     } else {
       setCurrentUrl("https://example.com");
       setCurrentTitle("Example Webpage");
-      annotationStore.getAll().then(setAnnotations);
+      loadData();
     }
   }, []);
+
+  const handleSaveNote = async () => {
+    if (!noteContent.trim()) return;
+    await noteStore.create({
+      url: currentUrl !== "Loading..." ? currentUrl : undefined,
+      title: noteTitle.trim() || undefined,
+      content: noteContent.trim(),
+    });
+    setNoteTitle("");
+    setNoteContent("");
+    setIsCreatingNote(false);
+    loadData(currentUrl);
+  };
 
   const openDashboard = () => {
     if (typeof chrome !== "undefined" && chrome.tabs?.create) {
@@ -63,7 +99,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col w-[360px] h-full bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl">
+    <div className="flex flex-col w-[360px] min-h-[420px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-4">
         <div className="flex items-center gap-2">
@@ -97,7 +133,7 @@ export default function App() {
       </div>
 
       {/* Main Action Buttons */}
-      <div className="space-y-2 mb-5">
+      <div className="space-y-2 mb-4">
         <button
           disabled
           className="w-full flex items-center justify-center gap-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-md py-2 px-3 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
@@ -117,9 +153,12 @@ export default function App() {
             <span>Listen</span>
           </button>
           <button
-            disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
-            title="Notes coming in Phase 5"
+            onClick={() => setIsCreatingNote(!isCreatingNote)}
+            className={`flex items-center justify-center gap-1.5 border rounded-md py-2 px-2.5 text-xs font-normal transition-all ${
+              isCreatingNote
+                ? "bg-blue-600/20 text-blue-300 border-blue-500/40"
+                : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-200"
+            }`}
           >
             <FileText className="w-3.5 h-3.5 text-blue-400" />
             <span>Note</span>
@@ -127,36 +166,88 @@ export default function App() {
         </div>
       </div>
 
-      {/* Recent Annotations */}
+      {/* Standalone Note Composer */}
+      {isCreatingNote && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-md p-3 mb-4 space-y-2">
+          <input
+            type="text"
+            value={noteTitle}
+            onChange={(e) => setNoteTitle(e.target.value)}
+            placeholder="Note title (optional)"
+            className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
+          />
+          <textarea
+            value={noteContent}
+            onChange={(e) => setNoteContent(e.target.value)}
+            placeholder="Type your standalone note..."
+            rows={3}
+            className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs text-white focus:outline-none focus:border-blue-500 resize-none font-normal"
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              onClick={() => setIsCreatingNote(false)}
+              className="px-2.5 py-1 text-xs text-zinc-400 hover:text-white"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSaveNote}
+              disabled={!noteContent.trim()}
+              className="px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded text-xs"
+            >
+              Save Note
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Annotations & Notes */}
       <div className="flex-1 min-h-[120px] mb-4">
         <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-400 block mb-2">
-          Recent Annotations
+          Recent Items ({annotations.length + notes.length})
         </span>
 
-        {annotations.length === 0 ? (
+        {annotations.length === 0 && notes.length === 0 ? (
           <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
             <p className="text-xs text-zinc-400 font-normal">
-              No annotations saved yet
+              No saved items yet
             </p>
             <p className="text-[11px] text-zinc-400 mt-1 font-normal">
-              Select text on any webpage to highlight
+              Highlight text or save notes on any page
             </p>
           </div>
         ) : (
-          <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
             {annotations.slice(0, 3).map((item) => (
               <div
                 key={item.id}
-                className={`bg-zinc-900/90 border border-zinc-800/80 ${COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow} rounded-md p-2 text-xs font-normal`}
+                className={`bg-zinc-900/90 border border-zinc-800/80 ${
+                  COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow
+                } rounded-md p-2 text-xs font-normal`}
               >
                 <p className="text-zinc-200 line-clamp-2 font-normal">
-                  {truncateText(item.selectedText, 80)}
+                  "{truncateText(item.selectedText, 80)}"
                 </p>
                 {item.note && (
                   <p className="text-[11px] text-blue-300 mt-1 font-normal">
                     📝 {item.note}
                   </p>
                 )}
+              </div>
+            ))}
+            {notes.slice(0, 3).map((item) => (
+              <div
+                key={item.id}
+                className="bg-zinc-900/90 border border-zinc-800/80 border-l-2 border-l-blue-500 rounded-md p-2 text-xs font-normal"
+              >
+                {item.title && (
+                  <p className="text-white font-normal truncate mb-0.5">
+                    {item.title}
+                  </p>
+                )}
+                <p className="text-zinc-300 line-clamp-2 font-normal">
+                  📝 {truncateText(item.content, 80)}
+                </p>
               </div>
             ))}
           </div>

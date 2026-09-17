@@ -103,15 +103,23 @@ document.addEventListener("click", (event: MouseEvent) => {
     const annotationId = target.getAttribute("data-webmind-id");
     if (annotationId) {
       const rect = target.getBoundingClientRect();
-      injectHighlightMenu(rect, async () => {
-        removeHighlightFromDom(annotationId);
-        await annotationStore.delete(annotationId);
-        if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
-          chrome.runtime.sendMessage({
-            type: "DELETE_HIGHLIGHT",
-            payload: { id: annotationId },
-          });
-        }
+      annotationStore.getById(annotationId).then((ann) => {
+        injectHighlightMenu(rect, {
+          currentNote: ann?.note,
+          onDelete: async () => {
+            removeHighlightFromDom(annotationId);
+            await annotationStore.delete(annotationId);
+            if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+              chrome.runtime.sendMessage({
+                type: "DELETE_HIGHLIGHT",
+                payload: { id: annotationId },
+              });
+            }
+          },
+          onSaveNote: async (newNote: string) => {
+            await annotationStore.update(annotationId, { note: newNote || undefined });
+          },
+        });
       });
     }
     return;
