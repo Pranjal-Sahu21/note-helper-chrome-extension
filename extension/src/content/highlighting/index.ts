@@ -31,10 +31,48 @@ const COLOR_MAP: Record<
   },
 };
 
+export function createNoteBadge(annotationId: string): HTMLElement {
+  const badge = document.createElement("span");
+  badge.className = "webmind-note-badge";
+  badge.setAttribute("data-webmind-id", annotationId);
+  badge.title = "View attached note";
+  badge.textContent = "✏️";
+  badge.style.display = "inline-flex";
+  badge.style.alignItems = "center";
+  badge.style.justifyContent = "center";
+  badge.style.marginLeft = "3px";
+  badge.style.padding = "0 2px";
+  badge.style.fontSize = "11px";
+  badge.style.cursor = "pointer";
+  badge.style.userSelect = "none";
+  badge.style.verticalAlign = "middle";
+  badge.style.lineHeight = "1";
+  return badge;
+}
+
+export function addNoteBadgeToHighlight(annotationId: string): void {
+  const marks = document.querySelectorAll<HTMLElement>(
+    `mark[data-webmind-id="${annotationId}"]`
+  );
+  if (!marks.length) return;
+  const lastMark = marks[marks.length - 1];
+  if (!lastMark.querySelector(`.webmind-note-badge[data-webmind-id="${annotationId}"]`)) {
+    lastMark.appendChild(createNoteBadge(annotationId));
+  }
+}
+
+export function removeNoteBadgeFromHighlight(annotationId: string): void {
+  const badges = document.querySelectorAll<HTMLElement>(
+    `.webmind-note-badge[data-webmind-id="${annotationId}"]`
+  );
+  badges.forEach((b) => b.remove());
+}
+
 export function applyHighlight(
   range: Range,
   color: AnnotationColor = "yellow",
-  annotationId?: string
+  annotationId?: string,
+  hasNote?: boolean
 ): HTMLElement[] {
   const styles = COLOR_MAP[color] || COLOR_MAP.yellow;
   const createdMarks: HTMLElement[] = [];
@@ -76,10 +114,16 @@ export function applyHighlight(
     }
   }
 
+  if (annotationId && hasNote && createdMarks.length > 0) {
+    addNoteBadgeToHighlight(annotationId);
+  }
+
   return createdMarks;
 }
 
 export function removeHighlightFromDom(annotationId: string): boolean {
+  removeNoteBadgeFromHighlight(annotationId);
+
   const marks = document.querySelectorAll<HTMLElement>(
     `mark[data-webmind-id="${annotationId}"]`
   );

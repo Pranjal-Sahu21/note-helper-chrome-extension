@@ -1,6 +1,11 @@
 import { getActiveSelection } from "./selection";
 import { createAnchorFromRange, restoreRangeFromAnchor } from "./annotations";
-import { applyHighlight, removeHighlightFromDom } from "./highlighting";
+import {
+  applyHighlight,
+  removeHighlightFromDom,
+  addNoteBadgeToHighlight,
+  removeNoteBadgeFromHighlight,
+} from "./highlighting";
 import {
   injectFloatingToolbar,
   injectHighlightMenu,
@@ -22,7 +27,7 @@ async function restoreStoredHighlights() {
       if (ann.anchor) {
         const range = restoreRangeFromAnchor(ann.anchor);
         if (range) {
-          applyHighlight(range, ann.color, ann.id);
+          applyHighlight(range, ann.color, ann.id, !!ann.note);
         }
       }
     }
@@ -75,7 +80,7 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
           anchor,
         });
 
-        applyHighlight(currentSelectionRange, color, annotation.id);
+        applyHighlight(currentSelectionRange, color, annotation.id, !!note);
 
         if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
           chrome.runtime.sendMessage({
@@ -101,15 +106,20 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
 document.addEventListener("click", (event: MouseEvent) => {
   const target = event.target as HTMLElement;
 
-  // 1. Check if clicking on an existing WebMind Highlight mark
-  if (target && target.tagName === "MARK" && target.classList.contains("webmind-highlight")) {
+  const badgeTarget = target?.closest<HTMLElement>(".webmind-note-badge");
+  const markTarget = target?.closest<HTMLElement>("mark.webmind-highlight");
+
+  // 1. Check if clicking on an existing WebMind Highlight mark or note badge
+  if (badgeTarget || markTarget) {
     event.stopPropagation();
-    const annotationId = target.getAttribute("data-webmind-id");
-    if (annotationId) {
-      const rect = target.getBoundingClientRect();
+    const annotationId = (badgeTarget || markTarget)?.getAttribute("data-webmind-id");
+    const elementForRect = badgeTarget || markTarget;
+    if (annotationId && elementForRect) {
+      const rect = elementForRect.getBoundingClientRect();
       annotationStore.getById(annotationId).then((ann) => {
         injectHighlightMenu(rect, {
           currentNote: ann?.note,
+          autoOpenNote: !!badgeTarget || !!ann?.note,
           onDelete: async () => {
             removeHighlightFromDom(annotationId);
             await annotationStore.delete(annotationId);
@@ -122,6 +132,11 @@ document.addEventListener("click", (event: MouseEvent) => {
           },
           onSaveNote: async (newNote: string) => {
             await annotationStore.update(annotationId, { note: newNote || undefined });
+            if (newNote && newNote.trim()) {
+              addNoteBadgeToHighlight(annotationId);
+            } else {
+              removeNoteBadgeFromHighlight(annotationId);
+            }
           },
         });
       });

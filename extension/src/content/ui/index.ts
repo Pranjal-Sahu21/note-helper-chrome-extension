@@ -12,6 +12,7 @@ export interface ToolbarCallbacks {
 
 export interface HighlightMenuOptions {
   currentNote?: string;
+  autoOpenNote?: boolean;
   onDelete: () => void;
   onSaveNote: (note: string) => void;
 }
@@ -536,7 +537,7 @@ export function injectHighlightMenu(
     }
   `;
 
-  let isNoteEditorOpen = false;
+  let isNoteEditorOpen = options.autoOpenNote ?? false;
 
   const wrapper = document.createElement("div");
   wrapper.className = "menu-container";
@@ -594,6 +595,12 @@ export function injectHighlightMenu(
     noteTextarea.addEventListener("keydown", stopKeyProp);
     noteTextarea.addEventListener("keyup", stopKeyProp);
     noteTextarea.addEventListener("keypress", stopKeyProp);
+
+    if (isNoteEditorOpen) {
+      noteEditorBox.classList.add("open");
+      editNoteBtn.classList.add("active");
+      setTimeout(() => noteTextarea.focus(), 50);
+    }
 
     editNoteBtn.addEventListener("click", (e) => {
       e.stopPropagation();
