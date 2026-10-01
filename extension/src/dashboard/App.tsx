@@ -199,7 +199,7 @@ export default function App() {
       <header className="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur sticky top-0 z-10 px-8 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Brain className="w-8 h-8 text-blue-500" />
+            <img src="/icon.png" alt="WebMind Logo" className="w-12 h-12 rounded-md object-cover" />
             <h1 className="text-2xl font-normal tracking-tight text-white">
               WebMind Dashboard
             </h1>
@@ -299,7 +299,7 @@ export default function App() {
         {/* Empty State */}
         {websiteGroups.length === 0 && activeTab !== "summaries" && (
           <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
-            <Brain className="w-10 h-10 text-blue-500/50 mx-auto mb-3" />
+            <img src="/icon.png" alt="WebMind Logo Empty State" className="w-16 h-16 opacity-50 mx-auto mb-3 rounded-md object-cover" />
             <h2 className="text-lg font-normal text-white mb-1">
               {searchQuery
                 ? "No matching results found"
