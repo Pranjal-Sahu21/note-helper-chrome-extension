@@ -20,9 +20,26 @@ console.log("[WebMind] Content script active on page:", window.location.href);
 let currentSelectionRange: Range | null = null;
 let currentSelectedText = "";
 
+function getCleanUrl(): string {
+  let url = window.location.href;
+  url = url.replace(/([#&?])wm_hl=([^&]+)(&?)/, (match, p1, id, p3) => {
+    if (p3 === '&') return p1;
+    return '';
+  });
+  if (url.endsWith('?')) url = url.slice(0, -1);
+  if (url.endsWith('#')) url = url.slice(0, -1);
+  return url;
+}
+
+function getHighlightTargetId(): string | null {
+  const match = window.location.href.match(/[#&?]wm_hl=([^&]+)/);
+  return match ? match[1] : null;
+}
+
 async function restoreStoredHighlights() {
   try {
-    const list = await annotationStore.getByUrl(window.location.href);
+    const cleanUrl = getCleanUrl();
+    const list = await annotationStore.getByUrl(cleanUrl);
     for (const ann of list) {
       if (ann.anchor) {
         const range = restoreRangeFromAnchor(ann.anchor);
@@ -30,6 +47,22 @@ async function restoreStoredHighlights() {
           applyHighlight(range, ann.color, ann.id, !!ann.note);
         }
       }
+    }
+
+    const targetId = getHighlightTargetId();
+    if (targetId) {
+      setTimeout(() => {
+        const targetElement = document.querySelector(`mark[data-webmind-id="${targetId}"]`) as HTMLElement;
+        if (targetElement) {
+          targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetElement.style.transition = "outline 0.3s ease";
+          targetElement.style.outline = "3px solid #3b82f6";
+          targetElement.style.outlineOffset = "2px";
+          setTimeout(() => {
+            targetElement.style.outline = "none";
+          }, 2000);
+        }
+      }, 500);
     }
   } catch (err) {
     console.error("[WebMind] Failed to restore page highlights:", err);
@@ -72,7 +105,7 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
       try {
         const anchor = createAnchorFromRange(currentSelectionRange);
         const annotation = await annotationStore.create({
-          url: window.location.href,
+          url: getCleanUrl(),
           pageTitle: document.title || window.location.hostname,
           selectedText: currentSelectedText,
           note: note || undefined,

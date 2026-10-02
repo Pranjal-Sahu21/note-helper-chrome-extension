@@ -411,7 +411,7 @@ export default function App() {
 
                             <div className="flex items-center gap-2">
                               <a
-                                href={item.url}
+                                href={`${item.url}#wm_hl=${item.id}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
@@ -472,7 +472,7 @@ export default function App() {
                           <div className="flex items-center gap-2">
                             {item.url && (
                               <a
-                                href={item.url}
+                                href={`${item.url}#wm_hl=${item.id}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
