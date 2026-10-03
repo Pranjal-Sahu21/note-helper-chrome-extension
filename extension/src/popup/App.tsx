@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import {
   Sparkles,
   Volume2,
@@ -32,17 +32,28 @@ export default function App() {
   const [noteTitle, setNoteTitle] = useState<string>("");
   const [noteContent, setNoteContent] = useState<string>("");
 
+  const getCleanUrl = (url: string) => {
+    let clean = url.replace(/([#&?])wm_hl=([^&]+)(&?)/, (match, p1, id, p3) => {
+      if (p3 === '&') return p1;
+      return '';
+    });
+    if (clean.endsWith('?')) clean = clean.slice(0, -1);
+    if (clean.endsWith('#')) clean = clean.slice(0, -1);
+    return clean;
+  };
+
   const loadData = async (targetUrl?: string) => {
     if (targetUrl && targetUrl !== "https://example.com") {
-      const annList = await annotationStore.getByUrl(targetUrl);
-      const noteList = await noteStore.getByUrl(targetUrl);
-      setAnnotations(annList);
-      setNotes(noteList);
+      const cleanTarget = getCleanUrl(targetUrl);
+      const annList = await annotationStore.getByUrl(cleanTarget);
+      const noteList = await noteStore.getByUrl(cleanTarget);
+      setAnnotations(annList.sort((a, b) => b.createdAt - a.createdAt));
+      setNotes(noteList.sort((a, b) => b.createdAt - a.createdAt));
     } else {
       const annList = await annotationStore.getAll();
       const noteList = await noteStore.getAll();
-      setAnnotations(annList);
-      setNotes(noteList);
+      setAnnotations(annList.sort((a, b) => b.createdAt - a.createdAt));
+      setNotes(noteList.sort((a, b) => b.createdAt - a.createdAt));
     }
   };
 
@@ -51,9 +62,10 @@ export default function App() {
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const activeTab = tabs[0];
         if (activeTab?.url) {
-          setCurrentUrl(activeTab.url);
+          const cleanUrl = getCleanUrl(activeTab.url);
+          setCurrentUrl(cleanUrl);
           setCurrentTitle(activeTab.title || "");
-          loadData(activeTab.url);
+          loadData(cleanUrl);
         } else {
           setCurrentUrl("https://example.com");
           setCurrentTitle("Example Webpage");
@@ -71,6 +83,7 @@ export default function App() {
     if (!noteContent.trim()) return;
     await noteStore.create({
       url: currentUrl !== "Loading..." ? currentUrl : undefined,
+      pageTitle: currentTitle || undefined,
       title: noteTitle.trim() || undefined,
       content: noteContent.trim(),
     });
@@ -78,6 +91,20 @@ export default function App() {
     setNoteContent("");
     setIsCreatingNote(false);
     loadData(currentUrl);
+  };
+
+  const handleScrollToHighlight = (id: string) => {
+    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const activeTab = tabs[0];
+        if (activeTab?.id) {
+          chrome.tabs.sendMessage(activeTab.id, {
+            type: "SCROLL_TO_HIGHLIGHT",
+            payload: { id },
+          });
+        }
+      });
+    }
   };
 
   const openDashboard = () => {
@@ -203,10 +230,6 @@ export default function App() {
 
       {/* Recent Annotations & Notes */}
       <div className="flex-1 min-h-[120px] mb-4">
-        <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-400 block mb-2">
-          Recent Items ({annotations.length + notes.length})
-        </span>
-
         {annotations.length === 0 && notes.length === 0 ? (
           <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
             <p className="text-xs text-zinc-400 font-normal">
@@ -217,27 +240,13 @@ export default function App() {
             </p>
           </div>
         ) : (
-          <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
-            {annotations.slice(0, 3).map((item) => (
-              <div
-                key={item.id}
-                className={`bg-zinc-900/90 border border-zinc-800/80 ${
-                  COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow
-                } rounded-md p-2 text-xs font-normal`}
-              >
-                <p className="text-zinc-200 line-clamp-2 font-normal">
-                  "{truncateText(item.selectedText, 80)}"
-                </p>
-                {item.note && (
-                  <p className="text-[11px] text-blue-300 mt-1 font-normal">
-                    📝 {item.note}
-                  </p>
-                )}
-              </div>
-            ))}
-            {notes.slice(0, 3).map((item) => (
-              <div
-                key={item.id}
+          <div className="space-y-4 max-h-[200px] overflow-y-auto pr-1">
+            {notes.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] uppercase text-zinc-500 font-medium">Page Notes</span>
+                {notes.slice(0, 5).map((item) => (
+                  <div
+                    key={item.id}
                 className="bg-zinc-900/90 border border-zinc-800/80 border-l-2 border-l-blue-500 rounded-md p-2 text-xs font-normal"
               >
                 {item.title && (
@@ -245,11 +254,37 @@ export default function App() {
                     {item.title}
                   </p>
                 )}
-                <p className="text-zinc-300 line-clamp-2 font-normal">
-                  📝 {truncateText(item.content, 80)}
+                <p className="text-zinc-300 line-clamp-2 font-normal flex gap-1 items-center">
+                  <FileText className="w-3 h-3 text-blue-400" /> {truncateText(item.content, 80)}
                 </p>
               </div>
             ))}
+              </div>
+            )}
+
+            {annotations.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] uppercase text-zinc-500 font-medium">Highlights</span>
+                {annotations.slice(0, 5).map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => handleScrollToHighlight(item.id)}
+                className={`bg-zinc-900/90 border border-zinc-800/80 ${
+                  COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow
+                } rounded-md p-2 text-xs font-normal cursor-pointer hover:opacity-80 transition-opacity`}
+              >
+                <p className="text-zinc-200 line-clamp-2 font-normal">
+                  "{truncateText(item.selectedText, 80)}"
+                </p>
+                {item.note && (
+                  <p className="text-[11px] text-blue-300 mt-1 font-normal flex gap-1 items-center">
+                    <FileText className="w-3 h-3" /> {item.note}
+                  </p>
+                )}
+              </div>
+            ))}
+              </div>
+            )}
           </div>
         )}
       </div>

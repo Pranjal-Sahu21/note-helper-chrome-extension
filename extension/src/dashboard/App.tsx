@@ -80,8 +80,8 @@ export default function App() {
   const loadData = async () => {
     const annList = await annotationStore.getAll();
     const noteList = await noteStore.getAll();
-    setAnnotations(annList);
-    setNotes(noteList);
+    setAnnotations(annList.sort((a, b) => b.createdAt - a.createdAt));
+    setNotes(noteList.sort((a, b) => b.createdAt - a.createdAt));
   };
 
   useEffect(() => {
@@ -178,6 +178,12 @@ export default function App() {
           notes: [],
           latestTimestamp: item.createdAt,
         };
+      }
+      if (
+        item.pageTitle &&
+        !groupMap[domain].pageTitles.includes(item.pageTitle)
+      ) {
+        groupMap[domain].pageTitles.push(item.pageTitle);
       }
       groupMap[domain].notes.push(item);
       if (item.createdAt > groupMap[domain].latestTimestamp) {

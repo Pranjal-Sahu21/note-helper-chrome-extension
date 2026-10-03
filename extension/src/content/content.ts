@@ -201,11 +201,24 @@ document.addEventListener("keyup", (event: KeyboardEvent) => {
   }
 });
 
-// Listen for messages from Popup / Dashboard (e.g. DELETE_HIGHLIGHT)
+// Listen for messages from Popup / Dashboard
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "DELETE_HIGHLIGHT" && message.payload?.id) {
       removeHighlightFromDom(message.payload.id);
+    }
+    if (message.type === "SCROLL_TO_HIGHLIGHT" && message.payload?.id) {
+      const targetId = message.payload.id;
+      const targetElement = document.querySelector(`mark[data-webmind-id="${targetId}"]`) as HTMLElement;
+      if (targetElement) {
+        targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetElement.style.transition = "outline 0.3s ease";
+        targetElement.style.outline = "3px solid #3b82f6";
+        targetElement.style.outlineOffset = "2px";
+        setTimeout(() => {
+          targetElement.style.outline = "none";
+        }, 2000);
+      }
     }
   });
 }
