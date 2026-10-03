@@ -522,6 +522,21 @@ export function injectHighlightMenu(
     .note-textarea:focus {
       border-color: #2563eb;
     }
+    .clear-note-btn {
+      align-self: flex-end;
+      background-color: transparent;
+      color: #a1a1aa;
+      border: 1px solid #3f3f46;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .clear-note-btn:hover {
+      color: #f4f4f5;
+      background-color: #3f3f46;
+    }
     .save-note-btn {
       align-self: flex-end;
       background-color: #2563eb;
@@ -565,7 +580,10 @@ export function injectHighlightMenu(
       <textarea class="note-textarea" id="webmind-note-textarea" placeholder="Add or edit note...">${
         options.currentNote || ""
       }</textarea>
-      <button class="save-note-btn" id="webmind-save-note-btn">Save Note</button>
+      <div style="display: flex; justify-content: flex-end; gap: 6px;">
+        <button class="clear-note-btn" id="webmind-clear-note-btn">Clear Note</button>
+        <button class="save-note-btn" id="webmind-save-note-btn">Save Note</button>
+      </div>
     </div>
   `;
 
@@ -589,8 +607,11 @@ export function injectHighlightMenu(
   const saveNoteBtn = wrapper.querySelector<HTMLButtonElement>(
     "#webmind-save-note-btn",
   );
+  const clearNoteBtn = wrapper.querySelector<HTMLButtonElement>(
+    "#webmind-clear-note-btn",
+  );
 
-  if (editNoteBtn && noteEditorBox && noteTextarea && saveNoteBtn) {
+  if (editNoteBtn && noteEditorBox && noteTextarea && saveNoteBtn && clearNoteBtn) {
     const stopKeyProp = (e: Event) => e.stopPropagation();
     noteTextarea.addEventListener("keydown", stopKeyProp);
     noteTextarea.addEventListener("keyup", stopKeyProp);
@@ -619,6 +640,13 @@ export function injectHighlightMenu(
       e.stopPropagation();
       const updatedNote = noteTextarea.value.trim();
       options.onSaveNote(updatedNote);
+      removeFloatingToolbar();
+    });
+
+    clearNoteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      noteTextarea.value = "";
+      options.onSaveNote(""); // Saving an empty string effectively removes the note
       removeFloatingToolbar();
     });
   }
