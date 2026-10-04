@@ -1,3 +1,4 @@
+import { extractPageContent } from "./extraction";
 import { getActiveSelection } from "./selection";
 import { createAnchorFromRange, restoreRangeFromAnchor } from "./annotations";
 import {
@@ -203,7 +204,7 @@ document.addEventListener("keyup", (event: KeyboardEvent) => {
 
 // Listen for messages from Popup / Dashboard
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "DELETE_HIGHLIGHT" && message.payload?.id) {
       removeHighlightFromDom(message.payload.id);
     }
@@ -219,6 +220,16 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
           targetElement.style.outline = "none";
         }, 2000);
       }
+    }
+    if (message.type === "EXTRACT_CONTENT") {
+      try {
+        const result = extractPageContent();
+        sendResponse(result);
+      } catch (err) {
+        console.error("[WebMind] Extraction failed", err);
+        sendResponse(null);
+      }
+      return false; // synchronous response
     }
   });
 }

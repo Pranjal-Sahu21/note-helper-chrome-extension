@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Sparkles,
   Volume2,
@@ -6,6 +6,9 @@ import {
   Settings,
   ExternalLink,
   Brain,
+  X,
+  BookOpen,
+  Loader2,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -31,6 +34,10 @@ export default function App() {
   const [isCreatingNote, setIsCreatingNote] = useState<boolean>(false);
   const [noteTitle, setNoteTitle] = useState<string>("");
   const [noteContent, setNoteContent] = useState<string>("");
+
+  // Extraction state
+  const [extractionResult, setExtractionResult] = useState<any>(null);
+  const [isExtracting, setIsExtracting] = useState<boolean>(false);
 
   const getCleanUrl = (url: string) => {
     let clean = url.replace(/([#&?])wm_hl=([^&]+)(&?)/, (match, p1, id, p3) => {
@@ -107,6 +114,27 @@ export default function App() {
     }
   };
 
+  const handleExtractContent = () => {
+    setIsExtracting(true);
+    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const activeTab = tabs[0];
+        if (activeTab?.id) {
+          chrome.tabs.sendMessage(activeTab.id, { type: "EXTRACT_CONTENT" }, (response) => {
+            if (response) {
+              setExtractionResult(response);
+            } else {
+              setExtractionResult({ title: "Failed", textContent: "Could not extract content from this page." });
+            }
+            setIsExtracting(false);
+          });
+        } else {
+          setIsExtracting(false);
+        }
+      });
+    }
+  };
+
   const openDashboard = () => {
     if (typeof chrome !== "undefined" && chrome.tabs?.create) {
       chrome.tabs.create({
@@ -124,6 +152,35 @@ export default function App() {
       window.open("/src/options/index.html", "_blank");
     }
   };
+
+  if (extractionResult) {
+    return (
+      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[500px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl overflow-hidden">
+        <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-3">
+          <h1 className="text-sm font-medium text-white truncate pr-4">
+            Reader Mode
+          </h1>
+          <button
+            onClick={() => setExtractionResult(null)}
+            className="text-zinc-400 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto pr-1 space-y-3">
+          <h2 className="text-lg font-bold text-white leading-tight">
+            {extractionResult.title}
+          </h2>
+          {extractionResult.byline && (
+            <p className="text-xs text-zinc-400">By {extractionResult.byline}</p>
+          )}
+          <div className="text-sm text-zinc-300 leading-relaxed space-y-2 whitespace-pre-wrap">
+            {extractionResult.textContent}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col w-[360px] min-h-[420px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl">
@@ -290,7 +347,20 @@ export default function App() {
       </div>
 
       {/* Footer Navigation */}
-      <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-end">
+      <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+        <button
+          onClick={handleExtractContent}
+          disabled={isExtracting}
+          className="flex items-center gap-1.5 text-xs font-normal text-zinc-400 hover:text-zinc-200 transition-colors disabled:opacity-50"
+        >
+          {isExtracting ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <BookOpen className="w-3.5 h-3.5" />
+          )}
+          <span>Reader Mode</span>
+        </button>
+
         <button
           onClick={openDashboard}
           className="flex items-center gap-1 text-xs font-normal text-blue-400 hover:text-blue-300 transition-colors"
