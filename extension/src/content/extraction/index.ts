@@ -24,7 +24,17 @@ export function extractPageContent(): ExtractionResult | null {
     
     const article = reader.parse();
     if (!article) {
-      return null;
+      // Fallback if Readability thinks it's not an article
+      return {
+        title: document.title || 'Extracted Page',
+        content: document.body.innerHTML,
+        textContent: document.body.innerText.trim(),
+        length: document.body.innerText.length,
+        siteName: window.location.hostname,
+        byline: '',
+        dir: '',
+        lang: document.documentElement.lang || '',
+      };
     }
 
     return {

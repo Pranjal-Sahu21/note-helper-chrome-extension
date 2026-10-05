@@ -121,7 +121,12 @@ export default function App() {
         const activeTab = tabs[0];
         if (activeTab?.id) {
           chrome.tabs.sendMessage(activeTab.id, { type: "EXTRACT_CONTENT" }, (response) => {
-            if (response) {
+            if (chrome.runtime.lastError) {
+              setExtractionResult({ 
+                title: "Failed", 
+                textContent: "Could not communicate with the page. Try refreshing the tab to ensure the extension is fully loaded." 
+              });
+            } else if (response) {
               setExtractionResult(response);
             } else {
               setExtractionResult({ title: "Failed", textContent: "Could not extract content from this page." });
