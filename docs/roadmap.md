@@ -2,7 +2,7 @@
 
 ---
 
-### Phase 1 â€” Foundation (Completed)
+### Phase 1 Ã¢â‚¬â€ Foundation (Completed)
 
 - React UI setup (Popup, Options, Dashboard)
 - Chrome Extension Manifest V3 configuration
@@ -12,7 +12,7 @@
 
 ---
 
-### Phase 2 â€” Text Selection
+### Phase 2 Ã¢â‚¬â€ Text Selection
 
 - In-page selection listener in content script
 - Contextual selection detection heuristics
@@ -20,7 +20,7 @@
 
 ---
 
-### Phase 3 â€” Highlight Engine
+### Phase 3 Ã¢â‚¬â€ Highlight Engine
 
 - DOM Range wrapping algorithm
 - Multi-node and inline element highlight rendering
@@ -28,14 +28,14 @@
 
 ---
 
-### Phase 4 â€” Persistent Anchors
+### Phase 4 Ã¢â‚¬â€ Persistent Anchors
 
 - DOM path computation & contextual anchor creation
 - Page load re-anchoring & highlight restoration pipeline
 
 ---
 
-### Phase 5 â€” Notes
+### Phase 5 Ã¢â‚¬â€ Notes
 
 - Contextual notes attached to highlights
 - Standalone page notes
@@ -43,7 +43,7 @@
 
 ---
 
-### Phase 6 â€” Knowledge Dashboard
+### Phase 6 Ã¢â‚¬â€ Knowledge Dashboard
 
 - Search annotations across text, notes, and domains
 - Filter by annotation types (Highlights, Notes, Summaries)
@@ -51,53 +51,53 @@
 
 ---
 
-### Phase 7 â€” Content Extraction
+### Phase 7 Ã¢â‚¬â€ Content Extraction
 
 - Article readability heuristics
 - DOM extraction pipeline filtering out ads, navbars, sidebars, and footers
 
 ---
 
-### Phase 8 â€” AI Summaries
+### Phase 8 Ã¢â‚¬â€ AI Summaries
 
 - LLM backend integration (OpenAI / Anthropic API)
 - Summary modes: Quick, Detailed, Study, Simple
 
 ---
 
-### Phase 9 â€” Audio Summaries
+### Phase 9 Ã¢â‚¬â€ Audio Summaries
 
 - Text-to-speech audio generation pipeline
 - In-page and popup audio player controls
 
 ---
 
-### Phase 10 â€” Semantic Search
+### Phase 10 Ã¢â‚¬â€ Semantic Search
 
 - Text embedding generation
 - Vector similarity search with PostgreSQL `pgvector`
 
 ---
 
-### Phase 11 â€” Ask My Notes
+### Phase 11 Ã¢â‚¬â€ Ask My Notes
 
 - Retrieval-Augmented Generation (RAG) over saved user annotations
 - Conversational Q&A interface in Dashboard
 
 ---
 
-### Phase 12 â€” Study Mode
+### Phase 12 Ã¢â‚¬â€ Study Mode
 
 - AI-generated flashcards and interactive self-quizzes
 
 ---
 
-### Phase 13 â€” Podcast Mode
+### Phase 13 Ã¢â‚¬â€ Podcast Mode
 
 - Turn web articles into two-speaker conversational podcast audio files
 
 ---
 
-### Phase 14 â€” Cloud Sync
+### Phase 14 Ã¢â‚¬â€ Cloud Sync
 
 - User accounts, cloud database persistence, and cross-device synchronization

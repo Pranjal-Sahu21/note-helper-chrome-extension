@@ -2,37 +2,42 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
-export async function styleArticleContent(title: string, content: string): Promise<string> {
+export type SummaryMode = 'quick' | 'detailed' | 'study' | 'simple';
+
+export async function summarizeContent(title: string, content: string, mode: SummaryMode): Promise<string> {
   if (!process.env.GEMINI_API_KEY) {
     console.warn("No GEMINI_API_KEY found, returning mock data.");
-    return # \\n\n*API Key missing. This is a mock response.* \n\n\...;
+    return `# ${title} (${mode} summary)\n\n*API Key missing. This is a mock response.* \n\nHere is where the summary would be.`;
   }
 
   try {
     const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
-    const prompt = \
-You are an expert reading assistant. Your task is to take the extracted text of an article and format it into beautiful, highly readable Markdown.
+    let systemPrompt = '';
+    switch (mode) {
+      case 'quick':
+        systemPrompt = 'Provide a brief, 3-5 sentence TL;DR summary of the provided text. Focus only on the most critical information.';
+        break;
+      case 'detailed':
+        systemPrompt = 'Provide a comprehensive summary of the text. Include an executive summary, followed by key sections outlining the main arguments, evidence, and conclusions. Use markdown headings and bullet points.';
+        break;
+      case 'study':
+        systemPrompt = 'Analyze the text for a student. Create a study guide that includes: 1) Core concepts, 2) Important vocabulary/terms with definitions, and 3) 3-5 review questions to test understanding.';
+        break;
+      case 'simple':
+        systemPrompt = 'Explain the main ideas of this text simply, as if explaining it to a 10-year-old. Use easy-to-understand analogies and avoid complex jargon.';
+        break;
+      default:
+        systemPrompt = 'Summarize the text.';
+    }
 
-Guidelines:
-- Create a clear hierarchy using Markdown headings (##, ###).
-- Use **bold** text to highlight key takeaways, important names, or crucial statistics.
-- If there is any code or technical configuration, format it cleanly using \\\ code blocks.
-- Break up large walls of text into smaller, digestible paragraphs.
-- Add a bulleted 'Key Takeaways' section at the top if the article is long.
-- Do not hallucinate or add new information. Only style and format the provided text.
-
-Article Title: \
-
-Article Content:
-\
-\;
+    const prompt = `You are an expert reading assistant. ${systemPrompt}\nFormat your response in clean Markdown.\n\nArticle Title: ${title}\n\nArticle Content:\n${content}`;
 
     const result = await model.generateContent(prompt);
     const response = await result.response;
     return response.text();
   } catch (error) {
     console.error('Gemini API Error:', error);
-    throw new Error('Failed to style content with AI');
+    throw new Error('Failed to summarize content with AI');
   }
 }

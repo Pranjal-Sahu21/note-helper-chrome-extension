@@ -8,7 +8,7 @@ export async function generateSummary(
 ) {
   try {
     const result = await summaryService.generateSummary(req.body);
-    res.status(501).json(result);
+    res.status(201).json(result);
   } catch (error) {
     next(error);
   }
@@ -21,7 +21,7 @@ export async function getSummaryById(
 ) {
   try {
     const result = await summaryService.getById(req.params.id);
-    res.status(501).json(result);
+    res.json(result);
   } catch (error) {
     next(error);
   }

@@ -26,6 +26,8 @@ export interface UpdateAnnotationDTO {
 
 export interface CreateSummaryDTO {
   url: string;
+  title?: string;
+  textContent: string;
   mode?: "quick" | "detailed" | "study" | "simple";
 }
 

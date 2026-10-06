@@ -1,21 +1,24 @@
 import { CreateSummaryDTO } from "../types";
+import { summarizeContent, SummaryMode } from "../ai/llm/gemini";
 
 export class SummaryService {
   async generateSummary(data: CreateSummaryDTO) {
+    const { url, title, textContent, mode = "quick" } = data;
+
+    const summaryMarkdown = await summarizeContent(title || "", textContent, mode as SummaryMode);
+
     return {
-      status: "not_implemented",
-      message: "AI summarization is prepared for Phase 8 integration.",
-      requestedUrl: data.url,
-      requestedMode: data.mode || "quick",
+      id: `backend_sum_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      url,
+      title,
+      mode,
+      content: summaryMarkdown,
+      createdAt: Date.now(),
     };
   }
 
   async getById(id: string) {
-    return {
-      status: "not_implemented",
-      id,
-      message: "Summary retrieval will be active in Phase 8.",
-    };
+    return { status: "not_implemented", id, message: "Summary retrieval will be active in Phase 8." };
   }
 }
 
