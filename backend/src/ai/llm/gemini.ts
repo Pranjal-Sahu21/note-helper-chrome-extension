@@ -1,17 +1,18 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-
 export type SummaryMode = 'quick' | 'detailed' | 'study' | 'simple';
 
 export async function summarizeContent(title: string, content: string, mode: SummaryMode): Promise<string> {
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     console.warn("No GEMINI_API_KEY found, returning mock data.");
     return `# ${title} (${mode} summary)\n\n*API Key missing. This is a mock response.* \n\nHere is where the summary would be.`;
   }
 
+  const genAI = new GoogleGenerativeAI(apiKey);
+
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.8-flash' });
 
     let systemPrompt = '';
     switch (mode) {
@@ -36,8 +37,9 @@ export async function summarizeContent(title: string, content: string, mode: Sum
     const result = await model.generateContent(prompt);
     const response = await result.response;
     return response.text();
-  } catch (error) {
+  } catch (error: any) {
     console.error('Gemini API Error:', error);
-    throw new Error('Failed to summarize content with AI');
+    const msg = error?.message || 'Failed to summarize content with AI';
+    throw new Error(msg);
   }
 }

@@ -155,7 +155,12 @@ export default function App() {
                 setSummaries([newSummary, ...summaries]);
                 setShowSummaryPanel(false);
               } else {
-                setExtractionResult({ title: "Failed", textContent: "Server returned an error." });
+                let errorMsg = "Server returned an error.";
+                try {
+                  const errorData = await res.json();
+                  if (errorData?.message) errorMsg = errorData.message;
+                } catch (e) {}
+                setExtractionResult({ title: "Generation Failed", textContent: errorMsg });
               }
             } catch (err) {
               setExtractionResult({ title: "Failed", textContent: "Could not connect to backend server. Make sure it is running on port 5000." });
