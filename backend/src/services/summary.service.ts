@@ -1,5 +1,5 @@
 import { CreateSummaryDTO } from "../types";
-import { summarizeContent, SummaryMode } from "../ai/llm/gemini";
+import { summarizeContent, SummaryMode } from "../ai/llm/groq";
 
 export class SummaryService {
   async generateSummary(data: CreateSummaryDTO) {
