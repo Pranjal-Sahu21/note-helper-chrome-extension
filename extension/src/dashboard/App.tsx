@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import {
-  Brain,
   Search,
   Highlighter,
   FileText,
@@ -14,9 +13,12 @@ import {
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
+import { summaryStore } from "../storage/summary-store";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
+import { Summary } from "../types/summary";
 import { extractDomain, formatDate, extractRoute } from "../lib/utils";
+import { MarkdownRenderer } from "../components/MarkdownRenderer";
 
 type TabType = "all" | "highlights" | "notes" | "summaries";
 
@@ -67,6 +69,7 @@ interface WebsiteGroup {
   pageTitles: string[];
   annotations: Annotation[];
   notes: Note[];
+  summaries: Summary[];
   latestTimestamp: number;
 }
 
@@ -75,13 +78,17 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [summaries, setSummaries] = useState<Summary[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [expandedSummaries, setExpandedSummaries] = useState<Record<string, boolean>>({});
 
   const loadData = async () => {
     const annList = await annotationStore.getAll();
     const noteList = await noteStore.getAll();
+    const sumList = await summaryStore.getAll();
     setAnnotations(annList.sort((a, b) => b.createdAt - a.createdAt));
     setNotes(noteList.sort((a, b) => b.createdAt - a.createdAt));
+    setSummaries(sumList.sort((a, b) => b.createdAt - a.createdAt));
   };
 
   useEffect(() => {
@@ -96,6 +103,15 @@ export default function App() {
   const handleDeleteNote = async (id: string) => {
     await noteStore.delete(id);
     loadData();
+  };
+
+  const handleDeleteSummary = async (id: string) => {
+    await summaryStore.delete(id);
+    loadData();
+  };
+
+  const toggleSummaryExpanded = (id: string) => {
+    setExpandedSummaries((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const toggleGroupExpanded = (domain: string) => {
@@ -135,32 +151,45 @@ export default function App() {
       matchesDate(item.createdAt),
   );
 
+  const filteredSummaries = summaries.filter(
+    (item) =>
+      !q ||
+      matchesSearch(item.content) ||
+      matchesSearch(item.pageTitle) ||
+      matchesSearch(item.url) ||
+      matchesSearch(item.mode) ||
+      matchesDate(item.createdAt),
+  );
+
   // Group filtered content by domain / website
   const groupMap: Record<string, WebsiteGroup> = {};
+
+  const ensureGroup = (domain: string, url?: string): WebsiteGroup => {
+    if (!groupMap[domain]) {
+      groupMap[domain] = {
+        domain,
+        sampleUrl: url,
+        pageTitles: [],
+        annotations: [],
+        notes: [],
+        summaries: [],
+        latestTimestamp: 0,
+      };
+    }
+    return groupMap[domain];
+  };
 
   // 1. Group Annotations
   if (activeTab === "all" || activeTab === "highlights") {
     filteredAnnotations.forEach((item) => {
       const domain = extractDomain(item.url) || "Unknown Site";
-      if (!groupMap[domain]) {
-        groupMap[domain] = {
-          domain,
-          sampleUrl: item.url,
-          pageTitles: [],
-          annotations: [],
-          notes: [],
-          latestTimestamp: item.createdAt,
-        };
+      const group = ensureGroup(domain, item.url);
+      if (item.pageTitle && !group.pageTitles.includes(item.pageTitle)) {
+        group.pageTitles.push(item.pageTitle);
       }
-      if (
-        item.pageTitle &&
-        !groupMap[domain].pageTitles.includes(item.pageTitle)
-      ) {
-        groupMap[domain].pageTitles.push(item.pageTitle);
-      }
-      groupMap[domain].annotations.push(item);
-      if (item.createdAt > groupMap[domain].latestTimestamp) {
-        groupMap[domain].latestTimestamp = item.createdAt;
+      group.annotations.push(item);
+      if (item.createdAt > group.latestTimestamp) {
+        group.latestTimestamp = item.createdAt;
       }
     });
   }
@@ -169,25 +198,28 @@ export default function App() {
   if (activeTab === "all" || activeTab === "notes") {
     filteredNotes.forEach((item) => {
       const domain = item.url ? extractDomain(item.url) : "General Notes";
-      if (!groupMap[domain]) {
-        groupMap[domain] = {
-          domain,
-          sampleUrl: item.url,
-          pageTitles: [],
-          annotations: [],
-          notes: [],
-          latestTimestamp: item.createdAt,
-        };
+      const group = ensureGroup(domain, item.url);
+      if (item.pageTitle && !group.pageTitles.includes(item.pageTitle)) {
+        group.pageTitles.push(item.pageTitle);
       }
-      if (
-        item.pageTitle &&
-        !groupMap[domain].pageTitles.includes(item.pageTitle)
-      ) {
-        groupMap[domain].pageTitles.push(item.pageTitle);
+      group.notes.push(item);
+      if (item.createdAt > group.latestTimestamp) {
+        group.latestTimestamp = item.createdAt;
       }
-      groupMap[domain].notes.push(item);
-      if (item.createdAt > groupMap[domain].latestTimestamp) {
-        groupMap[domain].latestTimestamp = item.createdAt;
+    });
+  }
+
+  // 3. Group Summaries
+  if (activeTab === "all" || activeTab === "summaries") {
+    filteredSummaries.forEach((item) => {
+      const domain = item.url ? extractDomain(item.url) : "Unknown Site";
+      const group = ensureGroup(domain, item.url);
+      if (item.pageTitle && !group.pageTitles.includes(item.pageTitle)) {
+        group.pageTitles.push(item.pageTitle);
+      }
+      group.summaries.push(item);
+      if (item.createdAt > group.latestTimestamp) {
+        group.latestTimestamp = item.createdAt;
       }
     });
   }
@@ -197,7 +229,8 @@ export default function App() {
     (a, b) => b.latestTimestamp - a.latestTimestamp,
   );
 
-  const totalResultsCount = filteredAnnotations.length + filteredNotes.length;
+  const totalResultsCount =
+    filteredAnnotations.length + filteredNotes.length + filteredSummaries.length;
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-200 font-normal flex flex-col">
@@ -246,7 +279,7 @@ export default function App() {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            All ({annotations.length + notes.length})
+            All ({annotations.length + notes.length + summaries.length})
           </button>
           <button
             onClick={() => setActiveTab("highlights")}
@@ -278,8 +311,8 @@ export default function App() {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-            Summaries (0)
+            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+            Summaries ({summaries.length})
           </button>
         </div>
 
@@ -303,40 +336,43 @@ export default function App() {
         )}
 
         {/* Empty State */}
-        {websiteGroups.length === 0 && activeTab !== "summaries" && (
+        {websiteGroups.length === 0 && (
           <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
             <img src="/icon.png" alt="WebMind Logo Empty State" className="w-16 h-16 opacity-50 mx-auto mb-3 rounded-md object-cover" />
             <h2 className="text-lg font-normal text-white mb-1">
               {searchQuery
                 ? "No matching results found"
-                : "No saved annotations yet"}
+                : activeTab === "summaries"
+                  ? "No saved AI summaries yet"
+                  : "No saved annotations yet"}
             </h2>
             <p className="text-xs text-zinc-400 font-normal">
               {searchQuery
                 ? "Try searching for a different keyword, date, title, note, or website domain."
-                : "Start highlighting text or saving notes across web pages to populate your knowledge layer."}
+                : activeTab === "summaries"
+                  ? "Open the WebMind popup on any webpage and click Summarize Page to generate your first summary."
+                  : "Start highlighting text, saving notes, or generating summaries across web pages to populate your knowledge layer."}
             </p>
           </div>
         )}
 
         {/* Website Grouped Sections */}
-        {activeTab !== "summaries" &&
-          websiteGroups.map((group) => {
+        {websiteGroups.map((group) => {
             const totalGroupItems =
-              group.annotations.length + group.notes.length;
+              group.annotations.length + group.notes.length + group.summaries.length;
             const isExpanded = !!expandedGroups[group.domain];
 
             // Limit items to 3 when not expanded (if group has > 3 items)
             let displayedAnnotations = group.annotations;
             let displayedNotes = group.notes;
+            let displayedSummaries = group.summaries;
 
             if (!isExpanded && totalGroupItems > 3) {
               displayedAnnotations = group.annotations.slice(0, 3);
-              const remainingSlotCount = 3 - displayedAnnotations.length;
-              displayedNotes =
-                remainingSlotCount > 0
-                  ? group.notes.slice(0, remainingSlotCount)
-                  : [];
+              const afterAnnotations = Math.max(0, 3 - displayedAnnotations.length);
+              displayedNotes = group.notes.slice(0, afterAnnotations);
+              const afterNotes = Math.max(0, afterAnnotations - displayedNotes.length);
+              displayedSummaries = group.summaries.slice(0, afterNotes);
             }
 
             return (
@@ -442,7 +478,7 @@ export default function App() {
 
                 {/* Standalone Notes Sub-list */}
                 {displayedNotes.length > 0 && (
-                  <div className="space-y-3">
+                  <div className="space-y-3 mb-4">
                     <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
                       <FileText className="w-3.5 h-3.5 text-blue-400" />
                       Notes ({group.notes.length})
@@ -501,6 +537,109 @@ export default function App() {
                   </div>
                 )}
 
+                {/* AI Summaries Sub-list */}
+                {displayedSummaries.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                      AI Summaries ({group.summaries.length})
+                    </h3>
+                    {displayedSummaries.map((item) => {
+                      const isSummaryExpanded = !!expandedSummaries[item.id];
+                      const isLongSummary = item.content.length > 500;
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-purple-500/60 font-normal"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-2 flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                                  {item.mode}
+                                </span>
+                                {item.pageTitle && (
+                                  <h4 className="text-sm text-white truncate">
+                                    {item.pageTitle}
+                                  </h4>
+                                )}
+                              </div>
+
+                              <div
+                                className={
+                                  !isSummaryExpanded && isLongSummary
+                                    ? "max-h-56 overflow-hidden relative"
+                                    : ""
+                                }
+                              >
+                                <MarkdownRenderer content={item.content} />
+                                {!isSummaryExpanded && isLongSummary && (
+                                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-zinc-950 to-transparent pointer-events-none" />
+                                )}
+                              </div>
+
+                              {isLongSummary && (
+                                <button
+                                  onClick={() => toggleSummaryExpanded(item.id)}
+                                  className="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1 pt-0.5"
+                                >
+                                  {isSummaryExpanded ? (
+                                    <>
+                                      <span>Show Less</span>
+                                      <ChevronUp className="w-3.5 h-3.5" />
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span>Read Full Summary</span>
+                                      <ChevronDown className="w-3.5 h-3.5" />
+                                    </>
+                                  )}
+                                </button>
+                              )}
+
+                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal flex-wrap">
+                                {extractRoute(item.url) && (
+                                  <>
+                                    <span
+                                      className="truncate max-w-md"
+                                      title={item.url}
+                                    >
+                                      {extractRoute(item.url)}
+                                    </span>
+                                    <span>•</span>
+                                  </>
+                                )}
+                                <span>{formatDate(item.createdAt)}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {item.url && (
+                                <a
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
+                                  title="Jump to source page"
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                </a>
+                              )}
+                              <button
+                                onClick={() => handleDeleteSummary(item.id)}
+                                className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                                title="Delete summary"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* Show More / Show Less Toggle Button */}
                 {totalGroupItems > 3 && (
                   <div className="pt-4 border-t border-zinc-800/60 mt-4 flex justify-center">
@@ -529,15 +668,6 @@ export default function App() {
             );
           })}
 
-        {/* Summaries Empty State */}
-        {activeTab === "summaries" && (
-          <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
-            <Sparkles className="w-10 h-10 text-blue-500/50 mx-auto mb-3" />
-            <h2 className="text-lg font-normal text-white mb-1">
-              AI Summaries coming in Phase 8
-            </h2>
-          </div>
-        )}
       </main>
     </div>
   );

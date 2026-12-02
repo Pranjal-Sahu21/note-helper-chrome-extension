@@ -17,6 +17,21 @@ import { Summary, SummaryMode } from "../types/summary";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
 import { extractDomain, truncateText } from "../lib/utils";
+import { MarkdownRenderer } from "../components/MarkdownRenderer";
+
+function stripMarkdown(md: string): string {
+  return md
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^[-*_]{3,}\s*$/gm, "")
+    .replace(/```[\s\S]*?```/g, "[code]")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^[\s>*+-]+/gm, "")
+    .replace(/\n{2,}/g, " ")
+    .trim();
+}
 
 const COLOR_ACCENTS: Record<string, string> = {
   yellow: "border-l-2 border-l-yellow-500",
@@ -60,13 +75,17 @@ export default function App() {
       const cleanTarget = getCleanUrl(targetUrl);
       const annList = await annotationStore.getByUrl(cleanTarget);
       const noteList = await noteStore.getByUrl(cleanTarget);
+      const sumList = await summaryStore.getByUrl(cleanTarget);
       setAnnotations(annList.sort((a, b) => b.createdAt - a.createdAt));
       setNotes(noteList.sort((a, b) => b.createdAt - a.createdAt));
+      setSummaries(sumList.sort((a, b) => b.createdAt - a.createdAt));
     } else {
       const annList = await annotationStore.getAll();
       const noteList = await noteStore.getAll();
+      const sumList = await summaryStore.getAll();
       setAnnotations(annList.sort((a, b) => b.createdAt - a.createdAt));
       setNotes(noteList.sort((a, b) => b.createdAt - a.createdAt));
+      setSummaries(sumList.sort((a, b) => b.createdAt - a.createdAt));
     }
   };
 
@@ -152,8 +171,14 @@ export default function App() {
                   content: data.content,
                   mode: selectedSummaryMode,
                 });
-                setSummaries([newSummary, ...summaries]);
+                setSummaries((prev) => [newSummary, ...prev]);
                 setShowSummaryPanel(false);
+                setExtractionResult({
+                  isSummary: true,
+                  mode: selectedSummaryMode,
+                  title: currentTitle || "Page Summary",
+                  textContent: data.content,
+                });
               } else {
                 let errorMsg = "Server returned an error.";
                 try {
@@ -220,28 +245,50 @@ export default function App() {
 
   if (extractionResult) {
     return (
-      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[500px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl overflow-hidden">
+      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl overflow-hidden">
         <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-3">
-          <h1 className="text-sm font-medium text-white truncate pr-4">
-            Reader Mode
-          </h1>
+          <div className="flex items-center gap-2 min-w-0 pr-2">
+            {extractionResult.isSummary ? (
+              <>
+                <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+                <h1 className="text-sm font-medium text-white truncate">
+                  AI Summary
+                </h1>
+                {extractionResult.mode && (
+                  <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 shrink-0">
+                    {extractionResult.mode}
+                  </span>
+                )}
+              </>
+            ) : (
+              <h1 className="text-sm font-medium text-white truncate">
+                Reader Mode
+              </h1>
+            )}
+          </div>
           <button
             onClick={() => setExtractionResult(null)}
-            className="text-zinc-400 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors"
+            className="text-zinc-400 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto pr-1 space-y-3">
-          <h2 className="text-lg font-bold text-white leading-tight">
-            {extractionResult.title}
-          </h2>
+        <div className="flex-1 overflow-y-auto pr-1.5 space-y-3">
+          {extractionResult.title && (
+            <h2 className="text-base font-semibold text-white leading-snug">
+              {extractionResult.title}
+            </h2>
+          )}
           {extractionResult.byline && (
             <p className="text-xs text-zinc-400">By {extractionResult.byline}</p>
           )}
-          <div className="text-sm text-zinc-300 leading-relaxed space-y-2 whitespace-pre-wrap">
-            {extractionResult.textContent}
-          </div>
+          {extractionResult.isSummary ? (
+            <MarkdownRenderer content={extractionResult.textContent || ""} />
+          ) : (
+            <div className="text-sm text-zinc-300 leading-relaxed space-y-2 whitespace-pre-wrap">
+              {extractionResult.textContent}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -381,7 +428,7 @@ export default function App() {
 
       {/* Recent Annotations & Notes */}
       <div className="flex-1 min-h-[120px] mb-4">
-        {annotations.length === 0 && notes.length === 0 ? (
+        {annotations.length === 0 && notes.length === 0 && summaries.length === 0 ? (
           <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
             <p className="text-xs text-zinc-400 font-normal">
               No saved items yet
@@ -399,15 +446,22 @@ export default function App() {
                 {summaries.slice(0, 5).map((item) => (
                   <div
                     key={item.id}
-                    onClick={() => setExtractionResult({ title: `${item.mode.toUpperCase()} SUMMARY`, textContent: item.content })}
+                    onClick={() =>
+                      setExtractionResult({
+                        isSummary: true,
+                        mode: item.mode,
+                        title: item.pageTitle || currentTitle || "Page Summary",
+                        textContent: item.content,
+                      })
+                    }
                     className="bg-zinc-900/90 border border-zinc-800/80 border-l-2 border-l-purple-500 rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-zinc-800 transition-colors"
                   >
                     <p className="text-white font-medium flex items-center gap-1.5 mb-1">
                       <Sparkles className="w-3 h-3 text-purple-400" />
                       {item.mode.charAt(0).toUpperCase() + item.mode.slice(1)} Summary
                     </p>
-                    <p className="text-zinc-400 line-clamp-2 font-normal whitespace-pre-wrap">
-                      {item.content}
+                    <p className="text-zinc-400 line-clamp-2 font-normal">
+                      {stripMarkdown(item.content)}
                     </p>
                   </div>
                 ))}
