@@ -32,7 +32,7 @@ export async function summarizeContent(title: string, content: string, mode: Sum
 
     const chatCompletion = await groq.chat.completions.create({
       messages: [{ role: 'user', content: prompt }],
-      model: 'llama3-8b-8192',
+      model: 'openai/gpt-oss-20b',
     });
 
     return chatCompletion.choices[0]?.message?.content || "";
