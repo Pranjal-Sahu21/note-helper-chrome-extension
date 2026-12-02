@@ -1,4 +1,4 @@
-# WebMind
+# PageGist
 
 > An AI-powered personal knowledge layer for the web — highlight, annotate, understand, and listen to anything you read online.
 
@@ -6,7 +6,7 @@
 
 ## Overview
 
-WebMind is a Chrome Extension monorepo designed to transform the web into your personal interactive knowledge base. Users can highlight webpage text, create contextual notes, persist annotations across browsing sessions, search saved insights in a central dashboard, and leverage backend AI capabilities for summarization and audio explanations.
+PageGist is a Chrome Extension monorepo designed to transform the web into your personal interactive knowledge base. Users can highlight webpage text, create contextual notes, persist annotations across browsing sessions, search saved insights in a central dashboard, and leverage backend AI capabilities for summarization and audio explanations.
 
 > **Note**: Phase 1 provides a fully offline, privacy-first local storage foundation (`chrome.storage.local`). PostgreSQL and backend AI persistence can be enabled as an optional enhancement.
 
@@ -61,7 +61,7 @@ webmind/
 │   │   ├── background/    # MV3 Background Service Worker
 │   │   ├── content/       # Content script & DOM interaction stubs
 │   │   ├── popup/         # Extension toolbar popup interface
-│   │   ├── options/       # WebMind configuration UI
+│   │   ├── options/       # PageGist configuration UI
 │   │   ├── dashboard/     # Standalone knowledge management dashboard
 │   │   ├── storage/       # Abstracted chrome.storage.local stores
 │   │   ├── messaging/     # Typed extension messaging
@@ -172,7 +172,7 @@ This generates `extension/dist` containing the ready-to-load Manifest V3 Chrome 
 4. Run `npm run build:extension` (or `npm run build`).
 5. Click **Load unpacked** in the top-left toolbar.
 6. Select the `extension/dist` directory from this project.
-7. Pin **WebMind** to your browser toolbar!
+7. Pin **PageGist** to your browser toolbar!
 
 ---
 

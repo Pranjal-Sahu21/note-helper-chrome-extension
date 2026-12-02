@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "WebMind — AI Knowledge Layer",
+  "name": "PageGist",
   "version": "0.1.0",
-  "description": "AI-powered personal knowledge layer for the web — highlight, annotate, understand, and listen to anything online.",
+  "description": "AI powered personal knowledge layer for the web. Highlight, annotate, understand, and listen to anything online.",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["<all_urls>"],
   "action": {

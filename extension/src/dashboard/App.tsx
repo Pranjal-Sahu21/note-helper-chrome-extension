@@ -238,9 +238,9 @@ export default function App() {
       <header className="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur sticky top-0 z-10 px-8 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/icon.png" alt="WebMind Logo" className="w-12 h-12 rounded-md object-cover" />
+            <img src="/icon.svg" alt="PageGist Logo" className="w-7 h-7 rounded-md object-cover" />
             <h1 className="text-2xl font-normal tracking-tight text-white">
-              WebMind Dashboard
+              PageGist Dashboard
             </h1>
           </div>
 
@@ -338,7 +338,7 @@ export default function App() {
         {/* Empty State */}
         {websiteGroups.length === 0 && (
           <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
-            <img src="/icon.png" alt="WebMind Logo Empty State" className="w-16 h-16 opacity-50 mx-auto mb-3 rounded-md object-cover" />
+            <img src="/icon.svg" alt="PageGist Logo Empty State" className="w-16 h-16 opacity-50 mx-auto mb-3 rounded-md object-cover" />
             <h2 className="text-lg font-normal text-white mb-1">
               {searchQuery
                 ? "No matching results found"
@@ -350,7 +350,7 @@ export default function App() {
               {searchQuery
                 ? "Try searching for a different keyword, date, title, note, or website domain."
                 : activeTab === "summaries"
-                  ? "Open the WebMind popup on any webpage and click Summarize Page to generate your first summary."
+                  ? "Open the PageGist popup on any webpage and click Summarize Page to generate your first summary."
                   : "Start highlighting text, saving notes, or generating summaries across web pages to populate your knowledge layer."}
             </p>
           </div>

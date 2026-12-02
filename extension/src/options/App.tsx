@@ -17,9 +17,9 @@ export default function App() {
     <div className="min-h-screen bg-[#09090b] text-zinc-200 p-8 font-normal">
       <div className="max-w-xl mx-auto bg-zinc-900/80 border border-zinc-800 rounded-xl p-8 shadow-2xl">
         <div className="flex items-center gap-3 pb-5 border-b border-zinc-800 mb-8">
-          <img src="/icon.png" alt="WebMind Logo" className="w-12 h-12 rounded-md object-cover" />
+          <img src="/icon.svg" alt="PageGist Logo" className="w-12 h-12 rounded-md object-cover" />
           <h1 className="text-2xl font-normal tracking-tight text-white">
-            WebMind Settings
+            PageGist Settings
           </h1>
         </div>
 
@@ -36,7 +36,7 @@ export default function App() {
               placeholder="http://localhost:5000/api"
             />
             <p className="text-xs text-zinc-400 mt-1.5 font-normal">
-              URL endpoint for the WebMind Express REST backend API.
+              URL endpoint for the PageGist Express REST backend API.
             </p>
           </div>
 

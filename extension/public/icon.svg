@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <!-- Full-bleed Webpage / Note Card with folded corner -->
+  <path
+    d="M16 12C16 8.68629 18.6863 6 22 6H80L112 38V116C112 119.314 109.314 122 106 122H22C18.6863 122 16 119.314 16 116V12Z"
+    fill="#18181B"
+    stroke="#71717A"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Folded Note Corner -->
+  <path
+    d="M80 6V32C80 35.3137 82.6863 38 86 38H112"
+    fill="#27272A"
+    stroke="#71717A"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+
+  <!-- Top subtle text line -->
+  <rect x="32" y="32" width="36" height="9" rx="4.5" fill="#71717A" />
+
+  <!-- Bold Highlighted text bar -->
+  <rect x="32" y="54" width="64" height="20" rx="6" fill="#2563EB" />
+  <rect x="39" y="61" width="46" height="6" rx="3" fill="#93C5FD" />
+
+  <!-- Summarized text lines below -->
+  <rect x="32" y="86" width="58" height="9" rx="4.5" fill="#D4D4D8" />
+  <rect x="32" y="103" width="38" height="9" rx="4.5" fill="#A1A1AA" />
+</svg>

@@ -299,9 +299,9 @@ export default function App() {
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-4">
         <div className="flex items-center gap-2">
-          <img src="/icon.png" alt="WebMind Logo" className="w-8 h-8 rounded-sm object-cover" />
+          <img src="/icon.svg" alt="PageGist Logo" className="w-6 h-6 rounded-sm object-cover" />
           <h1 className="text-lg font-normal text-white tracking-tight">
-            WebMind
+            PageGist
           </h1>
         </div>
         <button
