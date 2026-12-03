@@ -4,10 +4,10 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
     --font-family:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-      Arial, sans-serif;
+      "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+      Roboto, sans-serif;
   }
 
   * {
@@ -16,7 +16,7 @@
   }
 
   body {
-    @apply bg-zinc-950 text-zinc-200 antialiased selection:bg-sky-500/25 selection:text-sky-200;
+    @apply bg-zinc-50 text-zinc-800 antialiased selection:bg-blue-500/15 selection:text-blue-700;
     font-family: var(--font-family) !important;
     font-weight: 400 !important;
     margin: 0;
@@ -29,7 +29,7 @@
   h4,
   h5,
   h6 {
-    color: #ffffff !important; /* Strictly white headings */
+    color: #09090b !important;
     font-weight: 400 !important;
   }
 
@@ -77,7 +77,7 @@
   font-size: 0.875rem !important;
   line-height: 1.25rem !important;
   font-weight: 600 !important;
-  color: #93c5fd !important;
+  color: #2563eb !important;
 }
 
 .wm-markdown h4 {
@@ -97,6 +97,13 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
 
+.wm-markdown pre code {
+  background: transparent !important;
+  color: #18181b !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 5px;
@@ -108,10 +115,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #d4d4d8;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #a1a1aa;
 }

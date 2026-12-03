@@ -16,7 +16,7 @@ import { summaryStore } from "../storage/summary-store";
 import { Summary, SummaryMode } from "../types/summary";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
-import { extractDomain, truncateText } from "../lib/utils";
+import { extractDomain, truncateText, htmlToMarkdown } from "../lib/utils";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 
 function stripMarkdown(md: string): string {
@@ -34,11 +34,11 @@ function stripMarkdown(md: string): string {
 }
 
 const COLOR_ACCENTS: Record<string, string> = {
-  yellow: "border-l-2 border-l-yellow-500",
-  green: "border-l-2 border-l-green-500",
-  blue: "border-l-2 border-l-blue-500",
-  pink: "border-l-2 border-l-pink-500",
-  orange: "border-l-2 border-l-orange-500",
+  yellow: "border-l-2 border-l-yellow-600",
+  green: "border-l-2 border-l-green-600",
+  blue: "border-l-2 border-l-blue-600",
+  pink: "border-l-2 border-l-pink-600",
+  orange: "border-l-2 border-l-orange-600",
 };
 
 export default function App() {
@@ -245,68 +245,67 @@ export default function App() {
 
   if (extractionResult) {
     return (
-      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl overflow-hidden">
-        <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-3">
+      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-white text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between pb-3 border-b border-zinc-200 mb-3">
           <div className="flex items-center gap-2 min-w-0 pr-2">
             {extractionResult.isSummary ? (
-              <>
-                <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
-                <h1 className="text-sm font-medium text-white truncate">
-                  AI Summary
-                </h1>
+              <h1 className="text-sm font-medium text-zinc-950 truncate">
+                AI Summary
                 {extractionResult.mode && (
-                  <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 shrink-0">
-                    {extractionResult.mode}
+                  <span className="text-xs text-zinc-500 font-normal ml-1.5 capitalize">
+                    · {extractionResult.mode}
                   </span>
                 )}
-              </>
+              </h1>
             ) : (
-              <h1 className="text-sm font-medium text-white truncate">
+              <h1 className="text-sm font-medium text-zinc-950 truncate">
                 Reader Mode
               </h1>
             )}
           </div>
           <button
             onClick={() => setExtractionResult(null)}
-            className="text-zinc-400 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors shrink-0"
+            className="text-zinc-500 hover:text-zinc-900 p-1 rounded-md hover:bg-zinc-100 transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto pr-1.5 space-y-3">
           {extractionResult.title && (
-            <h2 className="text-base font-semibold text-white leading-snug">
+            <h2 className="text-base font-semibold text-zinc-950 leading-snug">
               {extractionResult.title}
             </h2>
           )}
           {extractionResult.byline && (
-            <p className="text-xs text-zinc-400">By {extractionResult.byline}</p>
+            <p className="text-xs text-zinc-500">By {extractionResult.byline}</p>
           )}
-          {extractionResult.isSummary ? (
-            <MarkdownRenderer content={extractionResult.textContent || ""} />
-          ) : (
-            <div className="text-sm text-zinc-300 leading-relaxed space-y-2 whitespace-pre-wrap">
-              {extractionResult.textContent}
-            </div>
-          )}
+          <MarkdownRenderer
+            content={
+              extractionResult.isSummary
+                ? extractionResult.textContent || ""
+                : extractionResult.content
+                  ? htmlToMarkdown(extractionResult.content)
+                  : extractionResult.textContent || ""
+            }
+          />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col w-[360px] min-h-[420px] bg-[#09090b] text-zinc-200 p-4 font-normal border border-zinc-800 rounded-none shadow-xl">
+    <div className="flex flex-col w-[360px] min-h-[420px] bg-white text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80 mb-4">
+      <div className="flex items-center justify-between pb-3 border-b border-zinc-200 mb-4">
         <div className="flex items-center gap-2">
           <img src="/icon.svg" alt="PageGist Logo" className="w-6 h-6 rounded-sm object-cover" />
-          <h1 className="text-lg font-normal text-white tracking-tight">
+          <h1 className="text-lg font-normal text-zinc-950 tracking-tight">
             PageGist
           </h1>
         </div>
         <button
           onClick={openOptions}
-          className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60 rounded-md transition-colors"
+          className="p-1.5 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-md transition-colors"
           title="Settings"
         >
           <Settings className="w-4 h-4" />
@@ -315,14 +314,14 @@ export default function App() {
 
       {/* Current Page */}
       <div className="mb-4">
-        <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-400 block mb-1">
+        <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-500 block mb-1">
           Current Page
         </span>
-        <div className="bg-zinc-900/80 border border-zinc-800 rounded-md p-2.5">
-          <p className="text-xs font-normal text-white truncate">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-md p-2.5">
+          <p className="text-xs font-normal text-zinc-900 truncate">
             {currentTitle || "Active Tab"}
           </p>
-          <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-normal">
+          <p className="text-[11px] text-zinc-500 truncate mt-0.5 font-normal">
             {extractDomain(currentUrl)}
           </p>
         </div>
@@ -333,14 +332,14 @@ export default function App() {
                 <div>
           <button
             onClick={() => setShowSummaryPanel(!showSummaryPanel)}
-            className="w-full flex items-center justify-center gap-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-md py-2 px-3 text-xs font-normal transition-all"
+            className="w-full flex items-center justify-center gap-2 bg-blue-100/80 hover:bg-blue-200/70 text-blue-800 border border-blue-300 rounded-md py-2 px-3 text-xs font-normal transition-all"
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+            <Sparkles className="w-3.5 h-3.5 text-blue-700" />
             <span>Summarize Page</span>
           </button>
           
           {showSummaryPanel && (
-            <div className="mt-2 bg-zinc-900 border border-zinc-800 rounded-md p-3 space-y-3">
+            <div className="mt-2 bg-zinc-50 border border-zinc-200 rounded-md p-3 space-y-3">
               <div className="flex gap-2">
                 {(["quick", "detailed", "study", "simple"] as SummaryMode[]).map((m) => (
                   <button
@@ -349,7 +348,7 @@ export default function App() {
                     className={`flex-1 py-1.5 px-2 rounded text-[10px] uppercase tracking-wider font-medium transition-colors ${
                       selectedSummaryMode === m
                         ? "bg-blue-600 text-white"
-                        : "bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                        : "bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900"
                     }`}
                   >
                     {m}
@@ -359,7 +358,7 @@ export default function App() {
               <button
                 onClick={handleGenerateSummary}
                 disabled={isSummarizing}
-                className="w-full py-1.5 bg-zinc-200 hover:bg-white text-zinc-900 font-medium rounded text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isSummarizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 {isSummarizing ? "Generating..." : "Generate"}
@@ -371,21 +370,21 @@ export default function App() {
         <div className="grid grid-cols-2 gap-2">
           <button
             disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md py-2 px-2.5 text-xs font-normal transition-all opacity-80 cursor-not-allowed"
+            className="flex items-center justify-center gap-1.5 bg-zinc-50 border border-zinc-200 text-zinc-400 rounded-md py-2 px-2.5 text-xs font-normal transition-all cursor-not-allowed"
             title="Audio coming in Phase 9"
           >
-            <Volume2 className="w-3.5 h-3.5 text-blue-400" />
+            <Volume2 className="w-3.5 h-3.5 text-zinc-400" />
             <span>Listen</span>
           </button>
           <button
             onClick={() => setIsCreatingNote(!isCreatingNote)}
             className={`flex items-center justify-center gap-1.5 border rounded-md py-2 px-2.5 text-xs font-normal transition-all ${
               isCreatingNote
-                ? "bg-blue-600/20 text-blue-300 border-blue-500/40"
-                : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-200"
+                ? "bg-blue-50 text-blue-700 border-blue-200"
+                : "bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-700"
             }`}
           >
-            <FileText className="w-3.5 h-3.5 text-blue-400" />
+            <FileText className="w-3.5 h-3.5 text-blue-600" />
             <span>Note</span>
           </button>
         </div>
@@ -393,32 +392,32 @@ export default function App() {
 
       {/* Standalone Note Composer */}
       {isCreatingNote && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-md p-3 mb-4 space-y-2">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-md p-3 mb-4 space-y-2">
           <input
             type="text"
             value={noteTitle}
             onChange={(e) => setNoteTitle(e.target.value)}
             placeholder="Note title (optional)"
-            className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
+            className="w-full bg-white border border-zinc-200 rounded p-1.5 text-xs text-zinc-900 focus:outline-none focus:border-blue-500"
           />
           <textarea
             value={noteContent}
             onChange={(e) => setNoteContent(e.target.value)}
             placeholder="Type your standalone note..."
             rows={3}
-            className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs text-white focus:outline-none focus:border-blue-500 resize-none font-normal"
+            className="w-full bg-white border border-zinc-200 rounded p-1.5 text-xs text-zinc-900 focus:outline-none focus:border-blue-500 resize-none font-normal"
           />
           <div className="flex justify-end gap-2 pt-1">
             <button
               onClick={() => setIsCreatingNote(false)}
-              className="px-2.5 py-1 text-xs text-zinc-400 hover:text-white"
+              className="px-2.5 py-1 text-xs text-zinc-500 hover:text-zinc-900"
             >
               Cancel
             </button>
             <button
               onClick={handleSaveNote}
               disabled={!noteContent.trim()}
-              className="px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded text-xs"
+              className="px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded text-xs"
             >
               Save Note
             </button>
@@ -429,11 +428,11 @@ export default function App() {
       {/* Recent Annotations & Notes */}
       <div className="flex-1 min-h-[120px] mb-4">
         {annotations.length === 0 && notes.length === 0 && summaries.length === 0 ? (
-          <div className="bg-zinc-900/40 border border-dashed border-zinc-800/80 rounded-md p-4 text-center">
-            <p className="text-xs text-zinc-400 font-normal">
+          <div className="bg-zinc-50 border border-dashed border-zinc-200 rounded-md p-4 text-center">
+            <p className="text-xs text-zinc-600 font-normal">
               No saved items yet
             </p>
-            <p className="text-[11px] text-zinc-400 mt-1 font-normal">
+            <p className="text-[11px] text-zinc-500 mt-1 font-normal">
               Highlight text or save notes on any page
             </p>
           </div>
@@ -454,13 +453,12 @@ export default function App() {
                         textContent: item.content,
                       })
                     }
-                    className="bg-zinc-900/90 border border-zinc-800/80 border-l-2 border-l-purple-500 rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-zinc-800 transition-colors"
+                    className="bg-zinc-50 border border-zinc-200 rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-zinc-100 transition-colors"
                   >
-                    <p className="text-white font-medium flex items-center gap-1.5 mb-1">
-                      <Sparkles className="w-3 h-3 text-purple-400" />
+                    <p className="text-zinc-900 font-medium mb-1">
                       {item.mode.charAt(0).toUpperCase() + item.mode.slice(1)} Summary
                     </p>
-                    <p className="text-zinc-400 line-clamp-2 font-normal">
+                    <p className="text-zinc-600 line-clamp-2 font-normal">
                       {stripMarkdown(item.content)}
                     </p>
                   </div>
@@ -474,15 +472,15 @@ export default function App() {
                 {notes.slice(0, 5).map((item) => (
                   <div
                     key={item.id}
-                className="bg-zinc-900/90 border border-zinc-800/80 border-l-2 border-l-blue-500 rounded-md p-2 text-xs font-normal"
+                className="bg-zinc-50 border border-zinc-200 rounded-md p-2 text-xs font-normal"
               >
                 {item.title && (
-                  <p className="text-white font-normal truncate mb-0.5">
+                  <p className="text-zinc-900 font-normal truncate mb-0.5">
                     {item.title}
                   </p>
                 )}
-                <p className="text-zinc-300 line-clamp-2 font-normal flex gap-1 items-center">
-                  <FileText className="w-3 h-3 text-blue-400" /> {truncateText(item.content, 80)}
+                <p className="text-zinc-700 line-clamp-2 font-normal">
+                  {truncateText(item.content, 80)}
                 </p>
               </div>
             ))}
@@ -496,16 +494,16 @@ export default function App() {
                   <div
                     key={item.id}
                     onClick={() => handleScrollToHighlight(item.id)}
-                className={`bg-zinc-900/90 border border-zinc-800/80 ${
+                className={`bg-zinc-50 border border-zinc-200 ${
                   COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow
-                } rounded-md p-2 text-xs font-normal cursor-pointer hover:opacity-80 transition-opacity`}
+                } rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-zinc-100 transition-colors`}
               >
-                <p className="text-zinc-200 line-clamp-2 font-normal">
+                <p className="text-zinc-800 line-clamp-2 font-normal">
                   "{truncateText(item.selectedText, 80)}"
                 </p>
                 {item.note && (
-                  <p className="text-[11px] text-blue-300 mt-1 font-normal flex gap-1 items-center">
-                    <FileText className="w-3 h-3" /> {item.note}
+                  <p className="text-[11px] text-zinc-500 mt-1 font-normal">
+                    Note: {item.note}
                   </p>
                 )}
               </div>
@@ -517,11 +515,11 @@ export default function App() {
       </div>
 
       {/* Footer Navigation */}
-      <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+      <div className="pt-3 border-t border-zinc-200 flex items-center justify-between">
         <button
           onClick={handleExtractContent}
           disabled={isExtracting}
-          className="flex items-center gap-1.5 text-xs font-normal text-zinc-400 hover:text-zinc-200 transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 text-xs font-normal text-zinc-600 hover:text-zinc-900 transition-colors disabled:opacity-50"
         >
           {isExtracting ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -533,7 +531,7 @@ export default function App() {
 
         <button
           onClick={openDashboard}
-          className="flex items-center gap-1 text-xs font-normal text-blue-400 hover:text-blue-300 transition-colors"
+          className="flex items-center gap-1 text-xs font-normal text-blue-700 hover:text-blue-800 transition-colors"
         >
           <span>Open Dashboard</span>
           <ExternalLink className="w-3 h-3" />

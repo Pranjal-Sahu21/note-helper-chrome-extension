@@ -10,6 +10,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -27,39 +28,39 @@ const COLOR_STYLES: Record<
   { bg: string; border: string; badgeBg: string; text: string; hoverBorder: string }
 > = {
   yellow: {
-    bg: "bg-yellow-500/10",
+    bg: "bg-yellow-100/80",
     border: "border-yellow-500",
-    badgeBg: "bg-yellow-400",
-    text: "text-yellow-400",
-    hoverBorder: "hover:border-yellow-500/60",
+    badgeBg: "bg-yellow-500",
+    text: "text-yellow-800",
+    hoverBorder: "hover:border-yellow-600",
   },
   green: {
-    bg: "bg-green-500/10",
-    border: "border-green-500",
-    badgeBg: "bg-green-400",
-    text: "text-green-400",
-    hoverBorder: "hover:border-green-500/60",
+    bg: "bg-green-100/70",
+    border: "border-green-600",
+    badgeBg: "bg-green-600",
+    text: "text-green-800",
+    hoverBorder: "hover:border-green-600",
   },
   blue: {
-    bg: "bg-blue-500/10",
-    border: "border-blue-500",
-    badgeBg: "bg-blue-400",
-    text: "text-blue-400",
-    hoverBorder: "hover:border-blue-500/60",
+    bg: "bg-blue-100/70",
+    border: "border-blue-600",
+    badgeBg: "bg-blue-600",
+    text: "text-blue-800",
+    hoverBorder: "hover:border-blue-600",
   },
   pink: {
-    bg: "bg-pink-500/10",
-    border: "border-pink-500",
-    badgeBg: "bg-pink-400",
-    text: "text-pink-400",
-    hoverBorder: "hover:border-pink-500/60",
+    bg: "bg-pink-100/70",
+    border: "border-pink-600",
+    badgeBg: "bg-pink-600",
+    text: "text-pink-800",
+    hoverBorder: "hover:border-pink-600",
   },
   orange: {
-    bg: "bg-orange-500/10",
+    bg: "bg-orange-100/70",
     border: "border-orange-500",
-    badgeBg: "bg-orange-400",
-    text: "text-orange-400",
-    hoverBorder: "hover:border-orange-500/60",
+    badgeBg: "bg-orange-500",
+    text: "text-orange-800",
+    hoverBorder: "hover:border-orange-600",
   },
 };
 
@@ -233,13 +234,13 @@ export default function App() {
     filteredAnnotations.length + filteredNotes.length + filteredSummaries.length;
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-200 font-normal flex flex-col">
+    <div className="min-h-screen bg-zinc-50 text-zinc-800 font-normal flex flex-col">
       {/* Top Navbar */}
-      <header className="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur sticky top-0 z-10 px-8 py-5">
+      <header className="border-b border-zinc-200 bg-white/90 backdrop-blur sticky top-0 z-10 px-8 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/icon.svg" alt="PageGist Logo" className="w-7 h-7 rounded-md object-cover" />
-            <h1 className="text-2xl font-normal tracking-tight text-white">
+            <h1 className="text-2xl font-normal tracking-tight text-zinc-950">
               PageGist Dashboard
             </h1>
           </div>
@@ -252,12 +253,12 @@ export default function App() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search text, notes, titles, URLs, colors, dates..."
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-10 pr-9 py-2 text-xs font-normal text-white focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-lg pl-10 pr-9 py-2 text-xs font-normal text-zinc-900 focus:outline-none focus:border-blue-500 transition-colors"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
                 title="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
@@ -270,65 +271,62 @@ export default function App() {
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto w-full flex-1 p-8">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-zinc-800 mb-6 pb-3">
+        <div className="flex items-center gap-2 border-b border-blue-400/70 mb-6 pb-3">
           <button
             onClick={() => setActiveTab("all")}
             className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "all"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
+                : "text-zinc-600 hover:text-zinc-950"
             }`}
           >
             All ({annotations.length + notes.length + summaries.length})
           </button>
           <button
             onClick={() => setActiveTab("highlights")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-normal transition-colors ${
+            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "highlights"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
+                : "text-zinc-600 hover:text-zinc-950"
             }`}
           >
-            <Highlighter className="w-3.5 h-3.5 text-yellow-400" />
             Highlights ({annotations.length})
           </button>
           <button
             onClick={() => setActiveTab("notes")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-normal transition-colors ${
+            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "notes"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
+                : "text-zinc-600 hover:text-zinc-950"
             }`}
           >
-            <FileText className="w-3.5 h-3.5 text-blue-400" />
             Notes ({notes.length})
           </button>
           <button
             onClick={() => setActiveTab("summaries")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-normal transition-colors ${
+            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
               activeTab === "summaries"
-                ? "bg-blue-600/20 text-blue-300 border border-blue-500/40"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
+                : "text-zinc-600 hover:text-zinc-950"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
             Summaries ({summaries.length})
           </button>
         </div>
 
         {/* Global Search Status Banner */}
         {searchQuery && (
-          <div className="flex items-center justify-between bg-blue-950/40 border border-blue-800/50 rounded-lg px-4 py-2.5 mb-6 text-xs text-blue-300 font-normal">
+          <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 mb-6 text-xs text-blue-700 font-normal">
             <span>
               Found <strong>{totalResultsCount}</strong> matching result
               {totalResultsCount !== 1 ? "s" : ""} across{" "}
               <strong>{websiteGroups.length}</strong> website group
               {websiteGroups.length !== 1 ? "s" : ""} for "
-              <span className="text-white">{searchQuery}</span>"
+              <span className="text-zinc-950">{searchQuery}</span>"
             </span>
             <button
               onClick={() => setSearchQuery("")}
-              className="text-xs text-blue-400 hover:text-white underline font-normal"
+              className="text-xs text-blue-600 hover:text-blue-800 underline font-normal"
             >
               Clear search
             </button>
@@ -337,16 +335,16 @@ export default function App() {
 
         {/* Empty State */}
         {websiteGroups.length === 0 && (
-          <div className="text-center py-20 border border-dashed border-zinc-800/80 rounded-xl bg-zinc-900/40">
-            <img src="/icon.svg" alt="PageGist Logo Empty State" className="w-16 h-16 opacity-50 mx-auto mb-3 rounded-md object-cover" />
-            <h2 className="text-lg font-normal text-white mb-1">
+          <div className="text-center py-20 border border-dashed border-zinc-200 rounded-xl bg-white">
+            <img src="/icon.svg" alt="PageGist Logo Empty State" className="w-16 h-16 opacity-60 mx-auto mb-3 rounded-md object-cover" />
+            <h2 className="text-lg font-normal text-zinc-950 mb-1">
               {searchQuery
                 ? "No matching results found"
                 : activeTab === "summaries"
                   ? "No saved AI summaries yet"
                   : "No saved annotations yet"}
             </h2>
-            <p className="text-xs text-zinc-400 font-normal">
+            <p className="text-xs text-zinc-500 font-normal">
               {searchQuery
                 ? "Try searching for a different keyword, date, title, note, or website domain."
                 : activeTab === "summaries"
@@ -357,7 +355,7 @@ export default function App() {
         )}
 
         {/* Website Grouped Sections */}
-        {websiteGroups.map((group) => {
+        {websiteGroups.map((group, index) => {
             const totalGroupItems =
               group.annotations.length + group.notes.length + group.summaries.length;
             const isExpanded = !!expandedGroups[group.domain];
@@ -378,60 +376,62 @@ export default function App() {
             return (
               <div
                 key={group.domain}
-                className="bg-zinc-900/60 border border-zinc-800/90 rounded-xl p-6 mb-8 font-normal"
+                className={`flex flex-col md:flex-row gap-8 font-normal ${
+                  index > 0 ? "border-t border-blue-400/70 pt-10 mt-10" : ""
+                }`}
               >
-                {/* Website Header */}
-                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4 mb-5">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-                      <Globe className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2.5">
-                        <h2 className="text-base font-normal text-white tracking-tight">
-                          {group.domain}
-                        </h2>
-                        <span className="text-[11px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded-full font-normal">
-                          {totalGroupItems} item{totalGroupItems !== 1 ? "s" : ""}
-                        </span>
-                      </div>
+                {/* Sticky Side Website Info */}
+                <aside className="md:w-72 shrink-0">
+                  <div className="md:sticky md:top-28 bg-white border border-zinc-200 rounded-xl p-5 flex items-start justify-between gap-3 shadow-sm">
+                    <div className="min-w-0 space-y-2">
+                      <h2 className="text-xl font-normal text-zinc-950 tracking-tight break-words">
+                        {group.domain}
+                      </h2>
+                      <p className="text-xs text-zinc-400 font-normal">
+                        {totalGroupItems} item{totalGroupItems !== 1 ? "s" : ""}
+                      </p>
                       {group.pageTitles.length > 0 && (
-                        <p className="text-xs text-zinc-400 font-normal truncate max-w-xl mt-0.5">
+                        <p className="text-xs text-zinc-500 font-normal line-clamp-2 pt-0.5">
                           {group.pageTitles[0]}
                         </p>
                       )}
                     </div>
+                    <ChevronRight className="w-5 h-5 text-blue-700 shrink-0 mt-1" />
                   </div>
-                </div>
+                </aside>
+
+                {/* Right Column: Website Content */}
+                <div className="flex-1 min-w-0 space-y-4">
 
                 {/* Highlights Sub-list */}
                 {displayedAnnotations.length > 0 && (
-                  <div className="space-y-3 mb-4">
-                    <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
-                      <Highlighter className="w-3.5 h-3.5 text-yellow-400" />
-                      Highlights ({group.annotations.length})
-                    </h3>
+                  <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm">
+                    {activeTab === "all" && (
+                      <h3 className="text-xs font-medium text-zinc-500 mb-2">
+                        Highlights ({group.annotations.length})
+                      </h3>
+                    )}
                     {displayedAnnotations.map((item) => {
                       const colorStyle =
                         COLOR_STYLES[item.color] || COLOR_STYLES.yellow;
                       return (
                         <div
                           key={item.id}
-                          className={`bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all ${colorStyle.hoverBorder} font-normal`}
+                          className={`bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all ${colorStyle.hoverBorder} font-normal`}
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="space-y-2 flex-1">
                               <p
-                                className={`text-sm text-zinc-200 ${colorStyle.bg} border-l-2 ${colorStyle.border} pl-3 py-1.5 font-normal`}
+                                className={`text-sm text-zinc-800 ${colorStyle.bg} border-l-2 ${colorStyle.border} pl-3 py-1.5 font-normal`}
                               >
                                 "{item.selectedText}"
                               </p>
                               {item.note && (
-                                <p className="text-xs text-blue-300 font-normal pl-3">
-                                  📝 Note: {item.note}
+                                <p className="text-xs text-zinc-600 font-normal pl-3">
+                                  Note: {item.note}
                                 </p>
                               )}
-                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal flex-wrap">
+                              <div className="flex items-center gap-3 text-[11px] text-zinc-500 pt-1 font-normal flex-wrap">
                                 <span className="flex items-center gap-1.5 capitalize">
                                   <span
                                     className={`w-2 h-2 rounded-full ${colorStyle.badgeBg}`}
@@ -456,14 +456,14 @@ export default function App() {
                                 href={`${item.url}#wm_hl=${item.id}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
+                                className="p-1.5 text-zinc-400 hover:text-blue-600 transition-colors"
                                 title="Jump to source page"
                               >
                                 <ExternalLink className="w-4 h-4" />
                               </a>
                               <button
                                 onClick={() => handleDeleteAnnotation(item.id)}
-                                className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                                className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
                                 title="Delete highlight"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -478,27 +478,28 @@ export default function App() {
 
                 {/* Standalone Notes Sub-list */}
                 {displayedNotes.length > 0 && (
-                  <div className="space-y-3 mb-4">
-                    <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
-                      <FileText className="w-3.5 h-3.5 text-blue-400" />
-                      Notes ({group.notes.length})
-                    </h3>
+                  <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm">
+                    {activeTab === "all" && (
+                      <h3 className="text-xs font-medium text-zinc-500 mb-2">
+                        Notes ({group.notes.length})
+                      </h3>
+                    )}
                     {displayedNotes.map((item) => (
                       <div
                         key={item.id}
-                        className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-blue-500/60 font-normal"
+                        className="bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 font-normal"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1 flex-1">
                             {item.title && (
-                              <h4 className="text-sm font-normal text-white">
+                              <h4 className="text-sm font-normal text-zinc-950">
                                 {item.title}
                               </h4>
                             )}
-                            <p className="text-xs text-zinc-300 font-normal">
+                            <p className="text-xs text-zinc-700 font-normal">
                               {item.content}
                             </p>
-                            <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-2 font-normal flex-wrap">
+                            <div className="flex items-center gap-3 text-[11px] text-zinc-500 pt-2 font-normal flex-wrap">
                               {extractRoute(item.url) && (
                                 <>
                                   <span className="truncate max-w-md" title={item.url}>
@@ -517,7 +518,7 @@ export default function App() {
                                 href={`${item.url}#wm_hl=${item.id}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
+                                className="p-1.5 text-zinc-400 hover:text-blue-600 transition-colors"
                                 title="Jump to source page"
                               >
                                 <ExternalLink className="w-4 h-4" />
@@ -525,7 +526,7 @@ export default function App() {
                             )}
                             <button
                               onClick={() => handleDeleteNote(item.id)}
-                              className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                              className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
                               title="Delete note"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -539,28 +540,29 @@ export default function App() {
 
                 {/* AI Summaries Sub-list */}
                 {displayedSummaries.length > 0 && (
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-normal uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                      AI Summaries ({group.summaries.length})
-                    </h3>
+                  <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm">
+                    {activeTab === "all" && (
+                      <h3 className="text-xs font-medium text-zinc-500 mb-2">
+                        AI Summaries ({group.summaries.length})
+                      </h3>
+                    )}
                     {displayedSummaries.map((item) => {
                       const isSummaryExpanded = !!expandedSummaries[item.id];
                       const isLongSummary = item.content.length > 500;
                       return (
                         <div
                           key={item.id}
-                          className="bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-4 transition-all hover:border-purple-500/60 font-normal"
+                          className="bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 font-normal"
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="space-y-2 flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                                  {item.mode}
+                                <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                                  {item.mode} summary
                                 </span>
                                 {item.pageTitle && (
-                                  <h4 className="text-sm text-white truncate">
-                                    {item.pageTitle}
+                                  <h4 className="text-sm text-zinc-950 truncate">
+                                    · {item.pageTitle}
                                   </h4>
                                 )}
                               </div>
@@ -574,14 +576,14 @@ export default function App() {
                               >
                                 <MarkdownRenderer content={item.content} />
                                 {!isSummaryExpanded && isLongSummary && (
-                                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-zinc-950 to-transparent pointer-events-none" />
+                                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-zinc-50 to-transparent pointer-events-none" />
                                 )}
                               </div>
 
                               {isLongSummary && (
                                 <button
                                   onClick={() => toggleSummaryExpanded(item.id)}
-                                  className="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1 pt-0.5"
+                                  className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1 pt-0.5"
                                 >
                                   {isSummaryExpanded ? (
                                     <>
@@ -597,7 +599,7 @@ export default function App() {
                                 </button>
                               )}
 
-                              <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 font-normal flex-wrap">
+                              <div className="flex items-center gap-3 text-[11px] text-zinc-500 pt-1 font-normal flex-wrap">
                                 {extractRoute(item.url) && (
                                   <>
                                     <span
@@ -619,7 +621,7 @@ export default function App() {
                                   href={item.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="p-1.5 text-zinc-400 hover:text-blue-400 transition-colors"
+                                  className="p-1.5 text-zinc-400 hover:text-blue-600 transition-colors"
                                   title="Jump to source page"
                                 >
                                   <ExternalLink className="w-4 h-4" />
@@ -627,7 +629,7 @@ export default function App() {
                               )}
                               <button
                                 onClick={() => handleDeleteSummary(item.id)}
-                                className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                                className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
                                 title="Delete summary"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -642,10 +644,10 @@ export default function App() {
 
                 {/* Show More / Show Less Toggle Button */}
                 {totalGroupItems > 3 && (
-                  <div className="pt-4 border-t border-zinc-800/60 mt-4 flex justify-center">
+                  <div className="pt-4 border-t border-zinc-200 mt-4 flex justify-center">
                     <button
                       onClick={() => toggleGroupExpanded(group.domain)}
-                      className="flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 font-normal py-1.5 px-4 rounded-md bg-zinc-900/80 border border-zinc-800 hover:border-blue-500/40 transition-colors"
+                      className="flex items-center gap-1.5 text-xs text-blue-700 hover:text-blue-800 font-normal py-1.5 px-4 rounded-md bg-white border border-zinc-300 hover:bg-blue-50 hover:border-blue-400 transition-colors shadow-sm"
                     >
                       {isExpanded ? (
                         <>
@@ -664,6 +666,7 @@ export default function App() {
                     </button>
                   </div>
                 )}
+                </div>
               </div>
             );
           })}
