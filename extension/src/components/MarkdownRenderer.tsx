@@ -77,7 +77,7 @@ export function MarkdownRenderer({
             </a>
           ),
           pre: ({ children }) => (
-            <pre className="bg-zinc-100 border border-zinc-200 rounded-md p-3 my-2.5 overflow-x-auto text-[11px] leading-normal text-zinc-800">
+            <pre className="bg-[#f4f7fb] border border-blue-200/70 rounded-md p-3 my-2.5 overflow-x-auto text-[11px] leading-normal text-zinc-900">
               {children}
             </pre>
           ),
@@ -96,7 +96,7 @@ export function MarkdownRenderer({
             }
             return (
               <code
-                className="bg-zinc-100 text-blue-700 px-1 py-0.5 rounded text-[11px]"
+                className="bg-[#f4f7fb] border border-blue-200/60 text-blue-700 px-1 py-0.5 rounded text-[11px]"
                 {...props}
               >
                 {children}
@@ -104,22 +104,22 @@ export function MarkdownRenderer({
             );
           },
           table: ({ children }) => (
-            <div className="overflow-x-auto my-2.5 rounded-md border border-zinc-200">
+            <div className="overflow-x-auto my-2.5 rounded-md border border-blue-200/70">
               <table className="w-full text-left border-collapse text-[11.5px]">
                 {children}
               </table>
             </div>
           ),
           thead: ({ children }) => (
-            <thead className="bg-zinc-100 text-zinc-900">{children}</thead>
+            <thead className="bg-[#f4f7fb] text-zinc-900">{children}</thead>
           ),
           th: ({ children }) => (
-            <th className="px-2.5 py-1.5 border-b border-zinc-200 text-zinc-950">
+            <th className="px-2.5 py-1.5 border-b border-blue-200/70 text-zinc-950">
               {children}
             </th>
           ),
           td: ({ children }) => (
-            <td className="px-2.5 py-1.5 border-b border-zinc-200/80 text-zinc-700 align-top">
+            <td className="px-2.5 py-1.5 border-b border-zinc-200/70 text-zinc-700 align-top">
               {children}
             </td>
           ),

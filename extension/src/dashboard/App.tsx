@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Search,
   Highlighter,
@@ -112,6 +112,50 @@ export default function App() {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [expandedSummaries, setExpandedSummaries] = useState<Record<string, boolean>>({});
   const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
+  const [copiedRoute, setCopiedRoute] = useState<string | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant?: "danger" | "primary";
+    onConfirm: () => void;
+  } | null>(null);
+
+  const tabsContainerRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Record<TabType, HTMLButtonElement | null>>({
+    all: null,
+    highlights: null,
+    notes: null,
+    summaries: null,
+    profile: null,
+  });
+  const [tabIndicator, setTabIndicator] = useState<{ left: number; width: number }>({
+    left: 0,
+    width: 0,
+  });
+
+  useEffect(() => {
+    const updateIndicator = () => {
+      if (activeTab === "profile") {
+        setTabIndicator({ left: 0, width: 0 });
+        return;
+      }
+      const container = tabsContainerRef.current;
+      const activeEl = tabRefs.current[activeTab];
+      if (!container || !activeEl) return;
+      const containerRect = container.getBoundingClientRect();
+      const activeRect = activeEl.getBoundingClientRect();
+      setTabIndicator({
+        left: activeRect.left - containerRect.left,
+        width: activeRect.width,
+      });
+    };
+    updateIndicator();
+    window.addEventListener("resize", updateIndicator);
+    return () => window.removeEventListener("resize", updateIndicator);
+  }, [activeTab, annotations.length, notes.length, summaries.length]);
 
   const loadData = async () => {
     const annList = await annotationStore.getAll();
@@ -126,19 +170,43 @@ export default function App() {
     loadData();
   }, []);
 
-  const handleDeleteAnnotation = async (id: string) => {
-    await annotationStore.delete(id);
-    loadData();
+  const handleDeleteAnnotation = (id: string) => {
+    setConfirmDialog({
+      title: "Delete Highlight",
+      message: "Are you sure you want to delete this highlight? This action cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+      onConfirm: async () => {
+        await annotationStore.delete(id);
+        loadData();
+      },
+    });
   };
 
-  const handleDeleteNote = async (id: string) => {
-    await noteStore.delete(id);
-    loadData();
+  const handleDeleteNote = (id: string) => {
+    setConfirmDialog({
+      title: "Delete Note",
+      message: "Are you sure you want to delete this note? This action cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+      onConfirm: async () => {
+        await noteStore.delete(id);
+        loadData();
+      },
+    });
   };
 
-  const handleDeleteSummary = async (id: string) => {
-    await summaryStore.delete(id);
-    loadData();
+  const handleDeleteSummary = (id: string) => {
+    setConfirmDialog({
+      title: "Delete AI Summary",
+      message: "Are you sure you want to delete this summary? This action cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+      onConfirm: async () => {
+        await summaryStore.delete(id);
+        loadData();
+      },
+    });
   };
 
   const toggleSummaryExpanded = (id: string) => {
@@ -188,7 +256,7 @@ export default function App() {
     return lines.join("\n").trim() + "\n";
   };
 
-  const handleDownloadSiteMarkdown = (group: WebsiteGroup) => {
+  const executeDownloadSiteMarkdown = (group: WebsiteGroup) => {
     const md = buildSiteMarkdown(group);
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -202,6 +270,16 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadSiteMarkdown = (group: WebsiteGroup) => {
+    setConfirmDialog({
+      title: "Export Site as Markdown",
+      message: `Download the Markdown export for ${group.domain}?`,
+      confirmLabel: "Download",
+      variant: "primary",
+      onConfirm: () => executeDownloadSiteMarkdown(group),
+    });
+  };
+
   const handleCopySiteMarkdown = async (group: WebsiteGroup) => {
     const md = buildSiteMarkdown(group);
     try {
@@ -211,6 +289,102 @@ export default function App() {
     } catch {
       // Fallback if clipboard permission is unavailable
       handleDownloadSiteMarkdown(group);
+    }
+  };
+
+  const buildRouteMarkdown = (
+    domain: string,
+    route: string,
+    items: {
+      annotations: Annotation[];
+      notes: Note[];
+      summaries: Summary[];
+    },
+  ): string => {
+    const lines: string[] = [
+      `# ${domain}${route === "/" ? "" : route}`,
+      "",
+      `Exported from PageGist on ${formatDate(Date.now())}`,
+      "",
+    ];
+
+    if (items.annotations.length > 0) {
+      lines.push("## Highlights", "");
+      items.annotations.forEach((a) => {
+        lines.push(`> "${a.selectedText}"`);
+        if (a.note) lines.push(`> — *Note:* ${a.note}`);
+        lines.push(`> *Source:* ${a.url} (${formatDate(a.createdAt)})`, "");
+      });
+    }
+
+    if (items.notes.length > 0) {
+      lines.push("## Notes", "");
+      items.notes.forEach((n) => {
+        if (n.title) lines.push(`### ${n.title}`);
+        lines.push(n.content, "");
+        if (n.url) lines.push(`*Source:* ${n.url} (${formatDate(n.createdAt)})`, "");
+      });
+    }
+
+    if (items.summaries.length > 0) {
+      lines.push("## AI Summaries", "");
+      items.summaries.forEach((s) => {
+        const heading = s.pageTitle
+          ? `### ${s.pageTitle} (${s.mode})`
+          : `### ${s.mode.toUpperCase()} Summary`;
+        lines.push(heading, "", s.content, "");
+        if (s.url) lines.push(`*Source:* ${s.url} (${formatDate(s.createdAt)})`, "");
+      });
+    }
+
+    return lines.join("\n").trim() + "\n";
+  };
+
+  const executeDownloadRouteMarkdown = (
+    domain: string,
+    route: string,
+    items: { annotations: Annotation[]; notes: Note[]; summaries: Summary[] },
+  ) => {
+    const md = buildRouteMarkdown(domain, route, items);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName = `${domain}${route}`.replace(/[^a-zA-Z0-9.-]/g, "_");
+    a.href = url;
+    a.download = `${safeName}-pagegist.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadRouteMarkdown = (
+    domain: string,
+    route: string,
+    items: { annotations: Annotation[]; notes: Note[]; summaries: Summary[] },
+  ) => {
+    setConfirmDialog({
+      title: "Export Route as Markdown",
+      message: `Download the Markdown export for ${domain}${route}?`,
+      confirmLabel: "Download",
+      variant: "primary",
+      onConfirm: () => executeDownloadRouteMarkdown(domain, route, items),
+    });
+  };
+
+  const handleCopyRouteMarkdown = async (
+    domain: string,
+    route: string,
+    items: { annotations: Annotation[]; notes: Note[]; summaries: Summary[] },
+  ) => {
+    const md = buildRouteMarkdown(domain, route, items);
+    const key = `${domain}${route}`;
+    try {
+      await navigator.clipboard.writeText(md);
+      setCopiedRoute(key);
+      setTimeout(() => setCopiedRoute(null), 2000);
+    } catch {
+      handleDownloadRouteMarkdown(domain, route, items);
     }
   };
 
@@ -419,98 +593,157 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#f4f7fb] text-zinc-800 font-normal flex flex-col">
       {/* Top Navbar */}
-      <header className="border-b border-zinc-200 bg-white/90 backdrop-blur sticky top-0 z-10 px-8 py-5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <header className="border-b border-zinc-200 bg-white/90 backdrop-blur sticky top-0 z-10 px-6 py-3.5">
+        <div className="relative max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 shrink-0">
             <img src="/icon.svg" alt="PageGist Logo" className="w-7 h-7 rounded-md object-cover" />
-            <h1 className="text-2xl font-normal tracking-tight text-zinc-950">
+            <h1 className="text-xl font-normal tracking-tight text-zinc-950">
               PageGist Dashboard
             </h1>
           </div>
 
-          {/* Global Search Bar */}
-          <div className="relative w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search text, notes, titles, URLs, colors, dates..."
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-lg pl-10 pr-9 py-2 text-xs font-normal text-zinc-900 focus:outline-none focus:border-blue-500 transition-colors"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
-                title="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+          {/* Navigation Tabs (pinned center in navbar so search expansion doesn't shift it) */}
+          <div
+            ref={tabsContainerRef}
+            className="relative md:absolute md:left-1/2 md:-translate-x-1/2 flex items-center gap-1.5 w-fit bg-zinc-50 border border-zinc-200/80 rounded-xl p-1"
+          >
+            {/* Sliding Active Tab Indicator */}
+            {tabIndicator.width > 0 && (
+              <div
+                className="absolute top-1 bottom-1 rounded-lg bg-blue-100/80 border border-blue-400 transition-all duration-300 ease-out pointer-events-none"
+                style={{
+                  left: `${tabIndicator.left}px`,
+                  width: `${tabIndicator.width}px`,
+                }}
+              />
             )}
+
+            <button
+              ref={(el) => {
+                tabRefs.current.all = el;
+              }}
+              onClick={() => setActiveTab("all")}
+              className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-normal transition-colors ${
+                activeTab === "all"
+                  ? "text-blue-800"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              All ({annotations.length + notes.length + summaries.length})
+            </button>
+            <button
+              ref={(el) => {
+                tabRefs.current.highlights = el;
+              }}
+              onClick={() => setActiveTab("highlights")}
+              className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-normal transition-colors ${
+                activeTab === "highlights"
+                  ? "text-blue-800"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              Highlights ({annotations.length})
+            </button>
+            <button
+              ref={(el) => {
+                tabRefs.current.notes = el;
+              }}
+              onClick={() => setActiveTab("notes")}
+              className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-normal transition-colors ${
+                activeTab === "notes"
+                  ? "text-blue-800"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              Notes ({notes.length})
+            </button>
+            <button
+              ref={(el) => {
+                tabRefs.current.summaries = el;
+              }}
+              onClick={() => setActiveTab("summaries")}
+              className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-normal transition-colors ${
+                activeTab === "summaries"
+                  ? "text-blue-800"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              Summaries ({summaries.length})
+            </button>
+          </div>
+
+          {/* Expandable Search Bar + Profile Button */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div
+              className={`relative flex items-center overflow-hidden rounded-lg border transition-all duration-300 ease-out ${
+                isSearchOpen || searchQuery
+                  ? "w-64 lg:w-72 bg-zinc-50 border-zinc-300"
+                  : "w-9 bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSearchOpen(true);
+                  setTimeout(() => searchInputRef.current?.focus(), 50);
+                }}
+                title="Search"
+                aria-label="Search"
+                className="p-2 text-zinc-500 hover:text-zinc-950 shrink-0 transition-colors focus:outline-none focus-visible:outline-none"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onBlur={() => {
+                  if (!searchQuery.trim()) setIsSearchOpen(false);
+                }}
+                placeholder="Search text, notes, URLs..."
+                className={`bg-transparent py-1.5 text-xs font-normal text-zinc-900 outline-none focus:outline-none focus-visible:outline-none transition-all duration-300 ${
+                  isSearchOpen || searchQuery
+                    ? "w-full pr-8 opacity-100"
+                    : "w-0 pr-0 opacity-0 pointer-events-none"
+                }`}
+              />
+              {(isSearchOpen || searchQuery) && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setSearchQuery("");
+                    setIsSearchOpen(false);
+                  }}
+                  className="absolute right-2.5 text-zinc-400 hover:text-zinc-700"
+                  title="Close search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <button
+              onClick={() => {
+                setSearchQuery("");
+                setActiveTab("profile");
+              }}
+              title="Profile"
+              aria-label="Profile"
+              className={`p-2 rounded-lg border transition-colors ${
+                activeTab === "profile"
+                  ? "bg-blue-100/80 text-blue-800 border-blue-400"
+                  : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:text-zinc-950 hover:bg-zinc-100"
+              }`}
+            >
+              <User className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </header>
 
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto w-full flex-1 p-8">
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-blue-400/70 mb-6 pb-3">
-          <button
-            onClick={() => setActiveTab("all")}
-            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
-              activeTab === "all"
-                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            All ({annotations.length + notes.length + summaries.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("highlights")}
-            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
-              activeTab === "highlights"
-                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            Highlights ({annotations.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("notes")}
-            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
-              activeTab === "notes"
-                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            Notes ({notes.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("summaries")}
-            className={`px-4 py-2 rounded-md text-xs font-normal transition-colors ${
-              activeTab === "summaries"
-                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            Summaries ({summaries.length})
-          </button>
-          <button
-            onClick={() => {
-              setSearchQuery("");
-              setActiveTab("profile");
-            }}
-            title="Profile"
-            aria-label="Profile"
-            className={`ml-auto p-2 rounded-md transition-colors ${
-              activeTab === "profile"
-                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
-                : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100/80"
-            }`}
-          >
-            <User className="w-4 h-4" />
-          </button>
-        </div>
 
         {/* Global Search Status Banner */}
         {activeTab !== "profile" && searchQuery && (
@@ -942,7 +1175,7 @@ export default function App() {
               >
                 {/* Sticky Side Website Info */}
                 <aside className="md:w-72 shrink-0">
-                  <div className="md:sticky md:top-28 bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 flex flex-col shadow-sm">
+                  <div className="md:sticky md:top-20 bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 flex flex-col shadow-sm">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2 w-full">
                         <h2
@@ -959,12 +1192,17 @@ export default function App() {
                         </div>
                       </div>
                       {group.pageTitles.length > 0 && (
-                        <p
-                          className="text-xs text-zinc-500 font-normal line-clamp-2 break-words"
-                          title={group.pageTitles[0]}
-                        >
-                          {group.pageTitles[0]}
-                        </p>
+                        <div className="bg-[#f4f7fb] border border-blue-200/70 rounded-lg p-3 mt-3 space-y-1.5">
+                          {group.pageTitles.map((title) => (
+                            <p
+                              key={title}
+                              className="text-xs text-zinc-500 font-normal truncate"
+                              title={title}
+                            >
+                              · {title}
+                            </p>
+                          ))}
+                        </div>
                       )}
                     </div>
 
@@ -996,7 +1234,13 @@ export default function App() {
 
                       {group.sampleUrl && (
                         <a
-                          href={group.sampleUrl}
+                          href={(() => {
+                            try {
+                              return new URL(group.sampleUrl).origin;
+                            } catch {
+                              return `https://${group.domain}`;
+                            }
+                          })()}
                           target="_blank"
                           rel="noopener noreferrer"
                           title="Visit Site"
@@ -1009,18 +1253,173 @@ export default function App() {
                   </div>
                 </aside>
 
-                {/* Right Column: Website Content */}
-                <div className="flex-1 min-w-0 space-y-4">
+                {/* Right Column: Website Content grouped by Route */}
+                <div className="flex-1 min-w-0 space-y-6">
+                {(() => {
+                  const routeMap: Record<
+                    string,
+                    {
+                      route: string;
+                      annotations: Annotation[];
+                      notes: Note[];
+                      summaries: Summary[];
+                      latestTimestamp: number;
+                    }
+                  > = {};
+
+                  const getRouteKey = (url?: string) => {
+                    if (!url) return "General";
+                    const r = extractRoute(url);
+                    return r || "/";
+                  };
+
+                  const ensureRoute = (route: string) => {
+                    if (!routeMap[route]) {
+                      routeMap[route] = {
+                        route,
+                        annotations: [],
+                        notes: [],
+                        summaries: [],
+                        latestTimestamp: 0,
+                      };
+                    }
+                    return routeMap[route];
+                  };
+
+                  displayedAnnotations.forEach((item) => {
+                    const rg = ensureRoute(getRouteKey(item.url));
+                    rg.annotations.push(item);
+                    if (item.createdAt > rg.latestTimestamp) {
+                      rg.latestTimestamp = item.createdAt;
+                    }
+                  });
+
+                  displayedNotes.forEach((item) => {
+                    const rg = ensureRoute(getRouteKey(item.url));
+                    rg.notes.push(item);
+                    if (item.createdAt > rg.latestTimestamp) {
+                      rg.latestTimestamp = item.createdAt;
+                    }
+                  });
+
+                  displayedSummaries.forEach((item) => {
+                    const rg = ensureRoute(getRouteKey(item.url));
+                    rg.summaries.push(item);
+                    if (item.createdAt > rg.latestTimestamp) {
+                      rg.latestTimestamp = item.createdAt;
+                    }
+                  });
+
+                  const routeGroups = Object.values(routeMap).sort(
+                    (a, b) => b.latestTimestamp - a.latestTimestamp,
+                  );
+
+                  return routeGroups.map((rg) => {
+                    const totalRouteCount =
+                      group.annotations.filter((i) => getRouteKey(i.url) === rg.route).length +
+                      group.notes.filter((i) => getRouteKey(i.url) === rg.route).length +
+                      group.summaries.filter((i) => getRouteKey(i.url) === rg.route).length;
+
+                    const sampleItemUrl =
+                      rg.annotations[0]?.url ||
+                      rg.notes[0]?.url ||
+                      rg.summaries[0]?.url ||
+                      group.sampleUrl;
+                    const cleanRouteUrl = sampleItemUrl
+                      ? sampleItemUrl.split("#")[0]
+                      : `https://${group.domain}${rg.route}`;
+
+                    return (
+                      <div
+                        key={rg.route}
+                        className="bg-white/60 backdrop-blur-sm border border-blue-200/70 rounded-xl p-4 space-y-4 shadow-sm"
+                      >
+                        {/* Route Header (hidden for root "/" or "General") */}
+                        {rg.route !== "/" && rg.route !== "General" && (
+                          <div className="flex items-center justify-between gap-3 pb-3 border-b border-blue-200/80">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              <a
+                                href={cleanRouteUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline flex items-center gap-1.5 min-w-0"
+                                title={`Open ${cleanRouteUrl}`}
+                              >
+                                <span className="truncate">{rg.route}</span>
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                              </a>
+                              <span className="text-xs text-zinc-500 shrink-0 whitespace-nowrap">
+                                · {totalRouteCount} item{totalRouteCount !== 1 ? "s" : ""}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() =>
+                                  handleDownloadRouteMarkdown(
+                                    group.domain,
+                                    rg.route,
+                                    {
+                                      annotations: group.annotations.filter(
+                                        (i) => getRouteKey(i.url) === rg.route,
+                                      ),
+                                      notes: group.notes.filter(
+                                        (i) => getRouteKey(i.url) === rg.route,
+                                      ),
+                                      summaries: group.summaries.filter(
+                                        (i) => getRouteKey(i.url) === rg.route,
+                                      ),
+                                    },
+                                  )
+                                }
+                                title="Export route as Markdown"
+                                className="p-1.5 rounded-md text-zinc-500 hover:text-blue-700 hover:bg-blue-100/70 transition-colors"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() =>
+                                  handleCopyRouteMarkdown(
+                                    group.domain,
+                                    rg.route,
+                                    {
+                                      annotations: group.annotations.filter(
+                                        (i) => getRouteKey(i.url) === rg.route,
+                                      ),
+                                      notes: group.notes.filter(
+                                        (i) => getRouteKey(i.url) === rg.route,
+                                      ),
+                                      summaries: group.summaries.filter(
+                                        (i) => getRouteKey(i.url) === rg.route,
+                                      ),
+                                    },
+                                  )
+                                }
+                                title={
+                                  copiedRoute === `${group.domain}${rg.route}`
+                                    ? "Copied Markdown!"
+                                    : "Copy route as Markdown"
+                                }
+                                className="p-1.5 rounded-md text-zinc-500 hover:text-blue-700 hover:bg-blue-100/70 transition-colors"
+                              >
+                                {copiedRoute === `${group.domain}${rg.route}` ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                 {/* Highlights Sub-list */}
-                {displayedAnnotations.length > 0 && (
-                  <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 space-y-3 shadow-sm">
+                {rg.annotations.length > 0 && (
+                  <div className="space-y-3">
                     {activeTab === "all" && (
                       <h3 className="text-xs font-medium text-zinc-500 mb-2">
-                        Highlights ({group.annotations.length})
+                        Highlights ({rg.annotations.length})
                       </h3>
                     )}
-                    {displayedAnnotations.map((item) => {
+                    {rg.annotations.map((item) => {
                       const colorStyle =
                         COLOR_STYLES[item.color] || COLOR_STYLES.yellow;
                       return (
@@ -1086,14 +1485,14 @@ export default function App() {
                 )}
 
                 {/* Standalone Notes Sub-list */}
-                {displayedNotes.length > 0 && (
-                  <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 space-y-3 shadow-sm">
+                {rg.notes.length > 0 && (
+                  <div className="space-y-3">
                     {activeTab === "all" && (
                       <h3 className="text-xs font-medium text-zinc-500 mb-2">
-                        Notes ({group.notes.length})
+                        Notes ({rg.notes.length})
                       </h3>
                     )}
-                    {displayedNotes.map((item) => (
+                    {rg.notes.map((item) => (
                       <div
                         key={item.id}
                         className="bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 font-normal"
@@ -1148,14 +1547,14 @@ export default function App() {
                 )}
 
                 {/* AI Summaries Sub-list */}
-                {displayedSummaries.length > 0 && (
-                  <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 space-y-3 shadow-sm">
+                {rg.summaries.length > 0 && (
+                  <div className="space-y-3">
                     {activeTab === "all" && (
                       <h3 className="text-xs font-medium text-zinc-500 mb-2">
-                        AI Summaries ({group.summaries.length})
+                        AI Summaries ({rg.summaries.length})
                       </h3>
                     )}
-                    {displayedSummaries.map((item) => {
+                    {rg.summaries.map((item) => {
                       const isSummaryExpanded = !!expandedSummaries[item.id];
                       const isLongSummary = item.content.length > 500;
                       return (
@@ -1250,6 +1649,10 @@ export default function App() {
                     })}
                   </div>
                 )}
+                      </div>
+                    );
+                  });
+                })()}
 
                 {/* Show More / Show Less Toggle Button */}
                 {totalGroupItems > 3 && (
@@ -1281,6 +1684,50 @@ export default function App() {
           })}
 
       </main>
+
+      {/* Confirmation Modal */}
+      {confirmDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/30 backdrop-blur-xs p-4"
+          onClick={() => setConfirmDialog(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white border border-zinc-200 rounded-xl p-5 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1.5">
+              <h3 className="text-base font-medium text-zinc-950">
+                {confirmDialog.title}
+              </h3>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                {confirmDialog.message}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                onClick={() => setConfirmDialog(null)}
+                className="px-3.5 py-1.5 rounded-lg text-xs text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 border border-zinc-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const action = confirmDialog.onConfirm;
+                  setConfirmDialog(null);
+                  action();
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs text-white transition-colors ${
+                  confirmDialog.variant === "danger"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-blue-600 hover:bg-blue-700"
+                }`}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
