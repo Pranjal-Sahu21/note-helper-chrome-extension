@@ -245,7 +245,7 @@ export default function App() {
 
   if (extractionResult) {
     return (
-      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-white text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm overflow-hidden">
+      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-[#f4f7fb] text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm overflow-hidden">
         <div className="flex items-center justify-between pb-3 border-b border-zinc-200 mb-3">
           <div className="flex items-center gap-2 min-w-0 pr-2">
             {extractionResult.isSummary ? (
@@ -294,7 +294,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col w-[360px] min-h-[420px] bg-white text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm">
+    <div className="flex flex-col w-[360px] min-h-[420px] bg-[#f4f7fb] text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-200 mb-4">
         <div className="flex items-center gap-2">
@@ -317,7 +317,7 @@ export default function App() {
         <span className="text-[11px] font-normal uppercase tracking-wider text-zinc-500 block mb-1">
           Current Page
         </span>
-        <div className="bg-zinc-50 border border-zinc-200 rounded-md p-2.5">
+        <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-md p-2.5 shadow-sm">
           <p className="text-xs font-normal text-zinc-900 truncate">
             {currentTitle || "Active Tab"}
           </p>
@@ -453,7 +453,7 @@ export default function App() {
                         textContent: item.content,
                       })
                     }
-                    className="bg-zinc-50 border border-zinc-200 rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-zinc-100 transition-colors"
+                    className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-white transition-colors shadow-sm"
                   >
                     <p className="text-zinc-900 font-medium mb-1">
                       {item.mode.charAt(0).toUpperCase() + item.mode.slice(1)} Summary
@@ -472,7 +472,7 @@ export default function App() {
                 {notes.slice(0, 5).map((item) => (
                   <div
                     key={item.id}
-                className="bg-zinc-50 border border-zinc-200 rounded-md p-2 text-xs font-normal"
+                className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-md p-2 text-xs font-normal shadow-sm"
               >
                 {item.title && (
                   <p className="text-zinc-900 font-normal truncate mb-0.5">
@@ -494,9 +494,9 @@ export default function App() {
                   <div
                     key={item.id}
                     onClick={() => handleScrollToHighlight(item.id)}
-                className={`bg-zinc-50 border border-zinc-200 ${
+                className={`bg-white/80 backdrop-blur-sm border border-zinc-200/80 ${
                   COLOR_ACCENTS[item.color] || COLOR_ACCENTS.yellow
-                } rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-zinc-100 transition-colors`}
+                } rounded-md p-2 text-xs font-normal cursor-pointer hover:bg-white transition-colors shadow-sm`}
               >
                 <p className="text-zinc-800 line-clamp-2 font-normal">
                   "{truncateText(item.selectedText, 80)}"

@@ -122,3 +122,12 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
 }
+
+/* Cool-neutral paper texture image background */
+.bg-paper {
+  background-color: #f3f4f6;
+  background-image: url("/paper-bg.avif");
+  background-repeat: repeat;
+  background-size: 512px 512px;
+  background-attachment: fixed;
+}

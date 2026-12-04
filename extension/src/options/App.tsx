@@ -14,8 +14,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-800 p-8 font-normal">
-      <div className="max-w-xl mx-auto bg-white border border-zinc-200 rounded-xl p-8 shadow-sm">
+    <div className="min-h-screen bg-[#f4f7fb] text-zinc-800 p-8 font-normal">
+      <div className="max-w-xl mx-auto bg-white/85 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-8 shadow-sm">
         <div className="flex items-center gap-3 pb-5 border-b border-zinc-200 mb-8">
           <img src="/icon.svg" alt="PageGist Logo" className="w-7 h-7 rounded-md object-cover" />
           <h1 className="text-2xl font-normal tracking-tight text-zinc-950">

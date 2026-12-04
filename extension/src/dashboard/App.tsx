@@ -11,6 +11,9 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  Download,
+  Copy,
+  Check,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -82,6 +85,7 @@ export default function App() {
   const [summaries, setSummaries] = useState<Summary[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [expandedSummaries, setExpandedSummaries] = useState<Record<string, boolean>>({});
+  const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
 
   const loadData = async () => {
     const annList = await annotationStore.getAll();
@@ -113,6 +117,75 @@ export default function App() {
 
   const toggleSummaryExpanded = (id: string) => {
     setExpandedSummaries((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const buildSiteMarkdown = (group: WebsiteGroup): string => {
+    const lines: string[] = [
+      `# ${group.domain}`,
+      "",
+      `Exported from PageGist on ${formatDate(Date.now())}`,
+      "",
+    ];
+
+    if (group.annotations.length > 0) {
+      lines.push("## Highlights", "");
+      group.annotations.forEach((a) => {
+        lines.push(`> "${a.selectedText}"`);
+        if (a.note) lines.push(`> — *Note:* ${a.note}`);
+        lines.push(
+          `> *Source:* ${a.url} (${formatDate(a.createdAt)})`,
+          "",
+        );
+      });
+    }
+
+    if (group.notes.length > 0) {
+      lines.push("## Notes", "");
+      group.notes.forEach((n) => {
+        if (n.title) lines.push(`### ${n.title}`);
+        lines.push(n.content, "");
+        if (n.url) lines.push(`*Source:* ${n.url} (${formatDate(n.createdAt)})`, "");
+      });
+    }
+
+    if (group.summaries.length > 0) {
+      lines.push("## AI Summaries", "");
+      group.summaries.forEach((s) => {
+        const heading = s.pageTitle
+          ? `### ${s.pageTitle} (${s.mode})`
+          : `### ${s.mode.toUpperCase()} Summary`;
+        lines.push(heading, "", s.content, "");
+        if (s.url) lines.push(`*Source:* ${s.url} (${formatDate(s.createdAt)})`, "");
+      });
+    }
+
+    return lines.join("\n").trim() + "\n";
+  };
+
+  const handleDownloadSiteMarkdown = (group: WebsiteGroup) => {
+    const md = buildSiteMarkdown(group);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeDomain = group.domain.replace(/[^a-zA-Z0-9.-]/g, "_");
+    a.href = url;
+    a.download = `${safeDomain}-pagegist.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCopySiteMarkdown = async (group: WebsiteGroup) => {
+    const md = buildSiteMarkdown(group);
+    try {
+      await navigator.clipboard.writeText(md);
+      setCopiedDomain(group.domain);
+      setTimeout(() => setCopiedDomain(null), 2000);
+    } catch {
+      // Fallback if clipboard permission is unavailable
+      handleDownloadSiteMarkdown(group);
+    }
   };
 
   const toggleGroupExpanded = (domain: string) => {
@@ -234,7 +307,7 @@ export default function App() {
     filteredAnnotations.length + filteredNotes.length + filteredSummaries.length;
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-800 font-normal flex flex-col">
+    <div className="min-h-screen bg-[#f4f7fb] text-zinc-800 font-normal flex flex-col">
       {/* Top Navbar */}
       <header className="border-b border-zinc-200 bg-white/90 backdrop-blur sticky top-0 z-10 px-8 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
@@ -335,7 +408,7 @@ export default function App() {
 
         {/* Empty State */}
         {websiteGroups.length === 0 && (
-          <div className="text-center py-20 border border-dashed border-zinc-200 rounded-xl bg-white">
+          <div className="text-center py-20 border border-dashed border-zinc-300/80 rounded-xl bg-white/75 backdrop-blur-sm">
             <img src="/icon.svg" alt="PageGist Logo Empty State" className="w-16 h-16 opacity-60 mx-auto mb-3 rounded-md object-cover" />
             <h2 className="text-lg font-normal text-zinc-950 mb-1">
               {searchQuery
@@ -382,21 +455,70 @@ export default function App() {
               >
                 {/* Sticky Side Website Info */}
                 <aside className="md:w-72 shrink-0">
-                  <div className="md:sticky md:top-28 bg-white border border-zinc-200 rounded-xl p-5 flex items-start justify-between gap-3 shadow-sm">
-                    <div className="min-w-0 space-y-2">
-                      <h2 className="text-xl font-normal text-zinc-950 tracking-tight break-words">
-                        {group.domain}
-                      </h2>
-                      <p className="text-xs text-zinc-400 font-normal">
-                        {totalGroupItems} item{totalGroupItems !== 1 ? "s" : ""}
-                      </p>
+                  <div className="md:sticky md:top-28 bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 flex flex-col shadow-sm">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <h2
+                          className="text-lg font-normal text-zinc-950 tracking-tight truncate min-w-0"
+                          title={group.domain}
+                        >
+                          {group.domain}
+                        </h2>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-xs text-zinc-500 font-normal whitespace-nowrap">
+                            {totalGroupItems} item{totalGroupItems !== 1 ? "s" : ""}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-blue-700 shrink-0" />
+                        </div>
+                      </div>
                       {group.pageTitles.length > 0 && (
-                        <p className="text-xs text-zinc-500 font-normal line-clamp-2 pt-0.5">
+                        <p
+                          className="text-xs text-zinc-500 font-normal line-clamp-2 break-words"
+                          title={group.pageTitles[0]}
+                        >
                           {group.pageTitles[0]}
                         </p>
                       )}
                     </div>
-                    <ChevronRight className="w-5 h-5 text-blue-700 shrink-0 mt-1" />
+
+                    {/* Icon-only Quick Actions Footer */}
+                    <div className="pt-3 mt-3 border-t border-zinc-200/80 flex items-center justify-center gap-3">
+                      <button
+                        onClick={() => handleDownloadSiteMarkdown(group)}
+                        title="Export as Markdown"
+                        className="p-2 rounded-lg text-zinc-500 hover:text-blue-700 hover:bg-blue-50/80 border border-transparent hover:border-blue-200 transition-colors"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        onClick={() => handleCopySiteMarkdown(group)}
+                        title={
+                          copiedDomain === group.domain
+                            ? "Copied Markdown!"
+                            : "Copy as Markdown"
+                        }
+                        className="p-2 rounded-lg text-zinc-500 hover:text-blue-700 hover:bg-blue-50/80 border border-transparent hover:border-blue-200 transition-colors"
+                      >
+                        {copiedDomain === group.domain ? (
+                          <Check className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </button>
+
+                      {group.sampleUrl && (
+                        <a
+                          href={group.sampleUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Visit Site"
+                          className="p-2 rounded-lg text-zinc-500 hover:text-blue-700 hover:bg-blue-50/80 border border-transparent hover:border-blue-200 transition-colors"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </aside>
 
@@ -405,7 +527,7 @@ export default function App() {
 
                 {/* Highlights Sub-list */}
                 {displayedAnnotations.length > 0 && (
-                  <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm">
+                  <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 space-y-3 shadow-sm">
                     {activeTab === "all" && (
                       <h3 className="text-xs font-medium text-zinc-500 mb-2">
                         Highlights ({group.annotations.length})
@@ -478,7 +600,7 @@ export default function App() {
 
                 {/* Standalone Notes Sub-list */}
                 {displayedNotes.length > 0 && (
-                  <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm">
+                  <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 space-y-3 shadow-sm">
                     {activeTab === "all" && (
                       <h3 className="text-xs font-medium text-zinc-500 mb-2">
                         Notes ({group.notes.length})
@@ -540,7 +662,7 @@ export default function App() {
 
                 {/* AI Summaries Sub-list */}
                 {displayedSummaries.length > 0 && (
-                  <div className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm">
+                  <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-4 space-y-3 shadow-sm">
                     {activeTab === "all" && (
                       <h3 className="text-xs font-medium text-zinc-500 mb-2">
                         AI Summaries ({group.summaries.length})
