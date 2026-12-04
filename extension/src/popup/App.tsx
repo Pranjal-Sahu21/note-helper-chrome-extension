@@ -245,14 +245,14 @@ export default function App() {
 
   if (extractionResult) {
     return (
-      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-[#f4f7fb] text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between pb-3 border-b border-zinc-200 mb-3">
+      <div className="flex flex-col w-[360px] min-h-[420px] max-h-[520px] bg-[#f4f7fb] text-zinc-800 font-normal border border-zinc-200 rounded-none shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-blue-200/80 shrink-0">
           <div className="flex items-center gap-2 min-w-0 pr-2">
             {extractionResult.isSummary ? (
               <h1 className="text-sm font-medium text-zinc-950 truncate">
                 AI Summary
                 {extractionResult.mode && (
-                  <span className="text-xs text-zinc-500 font-normal ml-1.5 capitalize">
+                  <span className="text-xs text-blue-700 font-normal ml-1.5 capitalize">
                     · {extractionResult.mode}
                   </span>
                 )}
@@ -270,24 +270,31 @@ export default function App() {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto pr-1.5 space-y-3">
-          {extractionResult.title && (
-            <h2 className="text-base font-semibold text-zinc-950 leading-snug">
-              {extractionResult.title}
-            </h2>
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+          {!extractionResult.isSummary &&
+            (extractionResult.title || extractionResult.byline) && (
+            <div className="bg-white border border-zinc-200/80 rounded-lg p-3 shadow-sm space-y-1">
+              {extractionResult.title && (
+                <h2 className="text-sm font-medium text-zinc-950 leading-snug">
+                  {extractionResult.title}
+                </h2>
+              )}
+              {extractionResult.byline && (
+                <p className="text-[11px] text-zinc-500">By {extractionResult.byline}</p>
+              )}
+            </div>
           )}
-          {extractionResult.byline && (
-            <p className="text-xs text-zinc-500">By {extractionResult.byline}</p>
-          )}
-          <MarkdownRenderer
-            content={
-              extractionResult.isSummary
-                ? extractionResult.textContent || ""
-                : extractionResult.content
-                  ? htmlToMarkdown(extractionResult.content)
-                  : extractionResult.textContent || ""
-            }
-          />
+          <div className="bg-white border border-zinc-200/80 rounded-lg p-3.5 shadow-sm">
+            <MarkdownRenderer
+              content={
+                extractionResult.isSummary
+                  ? extractionResult.textContent || ""
+                  : extractionResult.content
+                    ? htmlToMarkdown(extractionResult.content)
+                    : extractionResult.textContent || ""
+              }
+            />
+          </div>
         </div>
       </div>
     );

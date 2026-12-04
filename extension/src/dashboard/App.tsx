@@ -115,6 +115,7 @@ export default function App() {
   const [copiedRoute, setCopiedRoute] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
     message: string;
@@ -392,6 +393,21 @@ export default function App() {
     setExpandedGroups((prev) => ({ ...prev, [domain]: !prev[domain] }));
   };
 
+  const jumpToItem = (tab: TabType, domain: string, itemId: string) => {
+    setActiveTab(tab);
+    setExpandedGroups((prev) => ({ ...prev, [domain]: true }));
+    setSearchQuery("");
+    setIsSearchOpen(false);
+    setHighlightedItemId(itemId);
+    setTimeout(() => {
+      const el = document.getElementById(`item-${itemId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 80);
+    setTimeout(() => setHighlightedItemId(null), 2200);
+  };
+
   // Global search filtering across text, notes, titles, URLs, colors, and date
   const q = searchQuery.toLowerCase().trim();
 
@@ -453,9 +469,9 @@ export default function App() {
     return groupMap[domain];
   };
 
-  // 1. Group Annotations
+  // 1. Group Annotations (unfiltered so typing in search only updates dropdown)
   if (activeTab === "all" || activeTab === "highlights") {
-    filteredAnnotations.forEach((item) => {
+    annotations.forEach((item) => {
       const domain = extractDomain(item.url) || "Unknown Site";
       const group = ensureGroup(domain, item.url);
       if (item.pageTitle && !group.pageTitles.includes(item.pageTitle)) {
@@ -470,7 +486,7 @@ export default function App() {
 
   // 2. Group Notes
   if (activeTab === "all" || activeTab === "notes") {
-    filteredNotes.forEach((item) => {
+    notes.forEach((item) => {
       const domain = item.url ? extractDomain(item.url) : "General Notes";
       const group = ensureGroup(domain, item.url);
       if (item.pageTitle && !group.pageTitles.includes(item.pageTitle)) {
@@ -485,7 +501,7 @@ export default function App() {
 
   // 3. Group Summaries
   if (activeTab === "all" || activeTab === "summaries") {
-    filteredSummaries.forEach((item) => {
+    summaries.forEach((item) => {
       const domain = item.url ? extractDomain(item.url) : "Unknown Site";
       const group = ensureGroup(domain, item.url);
       if (item.pageTitle && !group.pageTitles.includes(item.pageTitle)) {
@@ -598,7 +614,7 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0">
             <img src="/icon.svg" alt="PageGist Logo" className="w-7 h-7 rounded-md object-cover" />
             <h1 className="text-xl font-normal tracking-tight text-zinc-950">
-              PageGist Dashboard
+              PageGist
             </h1>
           </div>
 
@@ -672,8 +688,8 @@ export default function App() {
             </button>
           </div>
 
-          {/* Expandable Search Bar + Profile Button */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Expandable Search Bar + Dropdown + Profile Button */}
+          <div className="relative flex items-center gap-2.5 shrink-0">
             <div
               className={`relative flex items-center overflow-hidden rounded-lg border transition-all duration-300 ease-out ${
                 isSearchOpen || searchQuery
@@ -723,6 +739,92 @@ export default function App() {
                 </button>
               )}
             </div>
+
+            {/* Instant Search Results Dropdown */}
+            {q && (
+              <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 max-h-96 overflow-y-auto bg-white border border-zinc-200 rounded-xl shadow-xl z-50">
+                <div className="px-3.5 py-2.5 bg-zinc-50/95 backdrop-blur border-b border-zinc-200 text-[11px] text-zinc-500 flex items-center justify-between sticky top-0 z-10">
+                  <span>
+                    {totalResultsCount} result{totalResultsCount !== 1 ? "s" : ""}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setSearchQuery("");
+                      setIsSearchOpen(false);
+                    }}
+                    className="text-blue-600 hover:text-blue-700"
+                  >
+                    Clear
+                  </button>
+                </div>
+
+                {totalResultsCount === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-500">
+                    No matching items found.
+                  </div>
+                ) : (
+                  <div className="p-2.5 space-y-2">
+                    {filteredAnnotations.slice(0, 6).map((item) => {
+                      const domain = extractDomain(item.url) || "Unknown Site";
+                      return (
+                        <button
+                          key={`sr-hl-${item.id}`}
+                          onClick={() => jumpToItem("highlights", domain, item.id)}
+                          className="w-full text-left px-3.5 py-3 rounded-lg border border-zinc-200/80 bg-zinc-50/40 hover:bg-blue-50/70 hover:border-blue-300 transition-colors block"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 mb-1.5">
+                            <span className="text-blue-700 font-medium">Highlight · {domain}</span>
+                            <span>{formatDate(item.createdAt)}</span>
+                          </div>
+                          <p className="text-xs text-zinc-800 leading-relaxed line-clamp-2">
+                            "{item.selectedText}"
+                          </p>
+                        </button>
+                      );
+                    })}
+                    {filteredNotes.slice(0, 6).map((item) => {
+                      const domain = item.url ? extractDomain(item.url) : "General Notes";
+                      return (
+                        <button
+                          key={`sr-nt-${item.id}`}
+                          onClick={() => jumpToItem("notes", domain, item.id)}
+                          className="w-full text-left px-3.5 py-3 rounded-lg border border-zinc-200/80 bg-zinc-50/40 hover:bg-blue-50/70 hover:border-blue-300 transition-colors block"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 mb-1.5">
+                            <span className="text-blue-700 font-medium">Note · {domain}</span>
+                            <span>{formatDate(item.createdAt)}</span>
+                          </div>
+                          <p className="text-xs text-zinc-800 leading-relaxed line-clamp-2">
+                            {item.title ? `${item.title} — ` : ""}
+                            {item.content}
+                          </p>
+                        </button>
+                      );
+                    })}
+                    {filteredSummaries.slice(0, 6).map((item) => {
+                      const domain = item.url ? extractDomain(item.url) : "Unknown Site";
+                      return (
+                        <button
+                          key={`sr-sm-${item.id}`}
+                          onClick={() => jumpToItem("summaries", domain, item.id)}
+                          className="w-full text-left px-3.5 py-3 rounded-lg border border-zinc-200/80 bg-zinc-50/40 hover:bg-blue-50/70 hover:border-blue-300 transition-colors block"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 mb-1.5">
+                            <span className="text-blue-700 font-medium">
+                              {item.mode.charAt(0).toUpperCase() + item.mode.slice(1)} Summary · {domain}
+                            </span>
+                            <span>{formatDate(item.createdAt)}</span>
+                          </div>
+                          <p className="text-xs text-zinc-800 leading-relaxed line-clamp-2">
+                            {item.pageTitle || item.content}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             <button
               onClick={() => {
                 setSearchQuery("");
@@ -744,26 +846,6 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto w-full flex-1 p-8">
-
-        {/* Global Search Status Banner */}
-        {activeTab !== "profile" && searchQuery && (
-          <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 mb-6 text-xs text-blue-700 font-normal">
-            <span>
-              Found <strong>{totalResultsCount}</strong> matching result
-              {totalResultsCount !== 1 ? "s" : ""} across{" "}
-              <strong>{websiteGroups.length}</strong> website group
-              {websiteGroups.length !== 1 ? "s" : ""} for "
-              <span className="text-zinc-950">{searchQuery}</span>"
-            </span>
-            <button
-              onClick={() => setSearchQuery("")}
-              className="text-xs text-blue-600 hover:text-blue-800 underline font-normal"
-            >
-              Clear search
-            </button>
-          </div>
-        )}
-
         {/* Profile Overview Tab */}
         {activeTab === "profile" && (
           <div className="space-y-6">
@@ -1425,7 +1507,10 @@ export default function App() {
                       return (
                         <div
                           key={item.id}
-                          className={`bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all ${colorStyle.hoverBorder} font-normal`}
+                          id={`item-${item.id}`}
+                          className={`bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all ${colorStyle.hoverBorder} ${
+                            highlightedItemId === item.id ? "ring-2 ring-blue-500 bg-blue-50/40" : ""
+                          } font-normal`}
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="space-y-2 flex-1">
@@ -1495,7 +1580,10 @@ export default function App() {
                     {rg.notes.map((item) => (
                       <div
                         key={item.id}
-                        className="bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 font-normal"
+                        id={`item-${item.id}`}
+                        className={`bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 ${
+                          highlightedItemId === item.id ? "ring-2 ring-blue-500 bg-blue-50/40" : ""
+                        } font-normal`}
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1 flex-1">
@@ -1560,7 +1648,10 @@ export default function App() {
                       return (
                         <div
                           key={item.id}
-                          className="bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 font-normal"
+                          id={`item-${item.id}`}
+                          className={`bg-zinc-50/80 border border-zinc-200 rounded-lg p-4 transition-all hover:border-blue-400 ${
+                            highlightedItemId === item.id ? "ring-2 ring-blue-500 bg-blue-50/40" : ""
+                          } font-normal`}
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="space-y-2 flex-1 min-w-0">
