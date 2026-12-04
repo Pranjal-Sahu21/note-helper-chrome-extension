@@ -14,6 +14,7 @@ import {
   Download,
   Copy,
   Check,
+  User,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -23,8 +24,33 @@ import { Note } from "../types/note";
 import { Summary } from "../types/summary";
 import { extractDomain, formatDate, extractRoute } from "../lib/utils";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
+import {
+  Chart as ChartJS,
+  ArcElement,
+  Tooltip,
+  Legend,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  Filler,
+} from "chart.js";
+import { Doughnut, Bar, Line } from "react-chartjs-2";
 
-type TabType = "all" | "highlights" | "notes" | "summaries";
+ChartJS.register(
+  ArcElement,
+  Tooltip,
+  Legend,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  Filler,
+);
+
+type TabType = "all" | "highlights" | "notes" | "summaries" | "profile";
 
 const COLOR_STYLES: Record<
   string,
@@ -78,7 +104,7 @@ interface WebsiteGroup {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabType>("all");
+  const [activeTab, setActiveTab] = useState<TabType>("profile");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -306,6 +332,90 @@ export default function App() {
   const totalResultsCount =
     filteredAnnotations.length + filteredNotes.length + filteredSummaries.length;
 
+  // Per-site stats across all saved items (for Profile tab)
+  const siteStatsMap: Record<
+    string,
+    {
+      domain: string;
+      title?: string;
+      highlights: number;
+      notes: number;
+      summaries: number;
+      total: number;
+      lastActive: number;
+    }
+  > = {};
+
+  const touchSite = (domain: string, timestamp: number, title?: string) => {
+    if (!siteStatsMap[domain]) {
+      siteStatsMap[domain] = {
+        domain,
+        title,
+        highlights: 0,
+        notes: 0,
+        summaries: 0,
+        total: 0,
+        lastActive: timestamp,
+      };
+    }
+    if (!siteStatsMap[domain].title && title) {
+      siteStatsMap[domain].title = title;
+    }
+    if (timestamp > siteStatsMap[domain].lastActive) {
+      siteStatsMap[domain].lastActive = timestamp;
+    }
+  };
+
+  annotations.forEach((a) => {
+    const d = extractDomain(a.url) || "Unknown Site";
+    touchSite(d, a.createdAt, a.pageTitle);
+    siteStatsMap[d].highlights += 1;
+    siteStatsMap[d].total += 1;
+  });
+
+  notes.forEach((n) => {
+    const d = n.url ? extractDomain(n.url) : "General Notes";
+    touchSite(d, n.createdAt, n.pageTitle);
+    siteStatsMap[d].notes += 1;
+    siteStatsMap[d].total += 1;
+  });
+
+  summaries.forEach((s) => {
+    const d = s.url ? extractDomain(s.url) : "Unknown Site";
+    touchSite(d, s.createdAt, s.pageTitle);
+    siteStatsMap[d].summaries += 1;
+    siteStatsMap[d].total += 1;
+  });
+
+  const allSiteStats = Object.values(siteStatsMap).sort(
+    (a, b) => b.lastActive - a.lastActive,
+  );
+
+  // Daily activity over the last 7 days (for Line/Area chart)
+  const dailyActivity = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    const start = d.getTime();
+    const end = start + 86400000;
+    const label = `${String(d.getDate()).padStart(2, "0")}/${String(
+      d.getMonth() + 1,
+    ).padStart(2, "0")}`;
+    const count =
+      annotations.filter((a) => a.createdAt >= start && a.createdAt < end).length +
+      notes.filter((n) => n.createdAt >= start && n.createdAt < end).length +
+      summaries.filter((s) => s.createdAt >= start && s.createdAt < end).length;
+    return { label, count };
+  });
+
+  // Summary modes breakdown (for Doughnut chart)
+  const summaryModeCounts = {
+    quick: summaries.filter((s) => s.mode === "quick").length,
+    detailed: summaries.filter((s) => s.mode === "detailed").length,
+    study: summaries.filter((s) => s.mode === "study").length,
+    simple: summaries.filter((s) => s.mode === "simple").length,
+  };
+
   return (
     <div className="min-h-screen bg-[#f4f7fb] text-zinc-800 font-normal flex flex-col">
       {/* Top Navbar */}
@@ -385,10 +495,25 @@ export default function App() {
           >
             Summaries ({summaries.length})
           </button>
+          <button
+            onClick={() => {
+              setSearchQuery("");
+              setActiveTab("profile");
+            }}
+            title="Profile"
+            aria-label="Profile"
+            className={`ml-auto p-2 rounded-md transition-colors ${
+              activeTab === "profile"
+                ? "bg-blue-100/80 text-blue-800 border border-blue-400"
+                : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100/80"
+            }`}
+          >
+            <User className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Global Search Status Banner */}
-        {searchQuery && (
+        {activeTab !== "profile" && searchQuery && (
           <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 mb-6 text-xs text-blue-700 font-normal">
             <span>
               Found <strong>{totalResultsCount}</strong> matching result
@@ -406,8 +531,370 @@ export default function App() {
           </div>
         )}
 
+        {/* Profile Overview Tab */}
+        {activeTab === "profile" && (
+          <div className="space-y-6">
+            {/* Top Summary Stats */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 border-l-4 border-l-blue-800 rounded-xl px-5 py-4 shadow-sm flex flex-col justify-between">
+                <p className="text-4xl font-semibold tabular-nums tracking-tight text-zinc-950">
+                  {allSiteStats.length}
+                </p>
+                <p className="text-xs text-zinc-500 mt-1.5">Total Sites</p>
+              </div>
+              <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 border-l-4 border-l-blue-600 rounded-xl px-5 py-4 shadow-sm flex flex-col justify-between">
+                <p className="text-4xl font-semibold tabular-nums tracking-tight text-zinc-950">
+                  {annotations.length}
+                </p>
+                <p className="text-xs text-zinc-500 mt-1.5">Highlights</p>
+              </div>
+              <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 border-l-4 border-l-blue-500 rounded-xl px-5 py-4 shadow-sm flex flex-col justify-between">
+                <p className="text-4xl font-semibold tabular-nums tracking-tight text-zinc-950">
+                  {notes.length}
+                </p>
+                <p className="text-xs text-zinc-500 mt-1.5">Notes</p>
+              </div>
+              <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 border-l-4 border-l-blue-400 rounded-xl px-5 py-4 shadow-sm flex flex-col justify-between">
+                <p className="text-4xl font-semibold tabular-nums tracking-tight text-zinc-950">
+                  {summaries.length}
+                </p>
+                <p className="text-xs text-zinc-500 mt-1.5">AI Summaries</p>
+              </div>
+            </div>
+
+            {/* Charts */}
+            {(annotations.length > 0 || notes.length > 0 || summaries.length > 0) && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-5 shadow-sm flex flex-col">
+                  <h3 className="text-sm text-zinc-950 mb-4">Items by Type</h3>
+                  <div className="flex-1 flex items-center justify-center max-h-64">
+                    <Doughnut
+                      data={{
+                        labels: ["Highlights", "Notes", "AI Summaries"],
+                        datasets: [
+                          {
+                            data: [
+                              annotations.length,
+                              notes.length,
+                              summaries.length,
+                            ],
+                            backgroundColor: ["#1e40af", "#2563eb", "#60a5fa"],
+                            borderColor: "#ffffff",
+                            borderWidth: 2,
+                          },
+                        ],
+                      }}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "65%",
+                        onClick: (_event, elements) => {
+                          if (!elements.length) return;
+                          const idx = elements[0].index;
+                          const tabMap: TabType[] = [
+                            "highlights",
+                            "notes",
+                            "summaries",
+                          ];
+                          if (tabMap[idx]) {
+                            setSearchQuery("");
+                            setActiveTab(tabMap[idx]);
+                          }
+                        },
+                        plugins: {
+                          legend: {
+                            position: "bottom",
+                            labels: {
+                              color: "#52525b",
+                              boxWidth: 10,
+                              padding: 14,
+                              font: { size: 11 },
+                            },
+                          },
+                        },
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-2 bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-5 shadow-sm flex flex-col">
+                  <h3 className="text-sm text-zinc-950 mb-4">
+                    Activity by Site (Top {Math.min(allSiteStats.length, 8)})
+                  </h3>
+                  <div className="flex-1 min-h-[240px]">
+                    <Bar
+                      data={{
+                        labels: allSiteStats.slice(0, 8).map((s) =>
+                          s.domain.length > 22
+                            ? s.domain.slice(0, 20) + "…"
+                            : s.domain,
+                        ),
+                        datasets: [
+                          {
+                            label: "Highlights",
+                            data: allSiteStats
+                              .slice(0, 8)
+                              .map((s) => s.highlights),
+                            backgroundColor: "#1e40af",
+                            borderRadius: 4,
+                          },
+                          {
+                            label: "Notes",
+                            data: allSiteStats.slice(0, 8).map((s) => s.notes),
+                            backgroundColor: "#2563eb",
+                            borderRadius: 4,
+                          },
+                          {
+                            label: "Summaries",
+                            data: allSiteStats
+                              .slice(0, 8)
+                              .map((s) => s.summaries),
+                            backgroundColor: "#60a5fa",
+                            borderRadius: 4,
+                          },
+                        ],
+                      }}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: (_event, elements) => {
+                          if (!elements.length) return;
+                          const { index, datasetIndex } = elements[0];
+                          const site = allSiteStats[index];
+                          if (!site) return;
+                          const tabMap: TabType[] = [
+                            "highlights",
+                            "notes",
+                            "summaries",
+                          ];
+                          setSearchQuery(site.domain);
+                          setActiveTab(tabMap[datasetIndex] || "all");
+                        },
+                        scales: {
+                          x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: { color: "#52525b", font: { size: 11 } },
+                          },
+                          y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            ticks: {
+                              stepSize: 1,
+                              color: "#71717a",
+                              font: { size: 11 },
+                            },
+                            grid: { color: "#e4e4e7" },
+                          },
+                        },
+                        plugins: {
+                          legend: {
+                            position: "bottom",
+                            labels: {
+                              color: "#52525b",
+                              boxWidth: 10,
+                              padding: 14,
+                              font: { size: 11 },
+                            },
+                          },
+                        },
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Activity Over Time (Last 7 Days) + Summary Modes */}
+            {(annotations.length > 0 || notes.length > 0 || summaries.length > 0) && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="lg:col-span-2 bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-5 shadow-sm flex flex-col">
+                  <h3 className="text-sm text-zinc-950 mb-4">
+                    Activity Over Time (Last 7 Days)
+                  </h3>
+                  <div className="flex-1 min-h-[220px]">
+                    <Line
+                      data={{
+                        labels: dailyActivity.map((d) => d.label),
+                        datasets: [
+                          {
+                            label: "Saved Items",
+                            data: dailyActivity.map((d) => d.count),
+                            borderColor: "#2563eb",
+                            backgroundColor: "rgba(37, 99, 235, 0.12)",
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 3,
+                            pointBackgroundColor: "#2563eb",
+                          },
+                        ],
+                      }}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                          x: {
+                            grid: { display: false },
+                            ticks: { color: "#52525b", font: { size: 11 } },
+                          },
+                          y: {
+                            beginAtZero: true,
+                            ticks: {
+                              stepSize: 1,
+                              color: "#71717a",
+                              font: { size: 11 },
+                            },
+                            grid: { color: "#e4e4e7" },
+                          },
+                        },
+                        plugins: {
+                          legend: { display: false },
+                        },
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl p-5 shadow-sm flex flex-col">
+                  <h3 className="text-sm text-zinc-950 mb-4">
+                    Summary Modes Used
+                  </h3>
+                  {summaries.length === 0 ? (
+                    <div className="flex-1 flex items-center justify-center text-xs text-zinc-500">
+                      No summaries yet
+                    </div>
+                  ) : (
+                    <div className="flex-1 min-h-[220px]">
+                      <Bar
+                        data={{
+                          labels: ["Quick", "Detailed", "Study", "Simple"],
+                          datasets: [
+                            {
+                              label: "Summaries",
+                              data: [
+                                summaryModeCounts.quick,
+                                summaryModeCounts.detailed,
+                                summaryModeCounts.study,
+                                summaryModeCounts.simple,
+                              ],
+                              backgroundColor: [
+                                "#1e40af",
+                                "#2563eb",
+                                "#3b82f6",
+                                "#93c5fd",
+                              ],
+                              borderRadius: 6,
+                            },
+                          ],
+                        }}
+                        options={{
+                          indexAxis: "y" as const,
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          onClick: (_event, elements) => {
+                            if (!elements.length) return;
+                            const modes = [
+                              "quick",
+                              "detailed",
+                              "study",
+                              "simple",
+                            ];
+                            const mode = modes[elements[0].index];
+                            if (mode) {
+                              setSearchQuery(mode);
+                              setActiveTab("summaries");
+                            }
+                          },
+                          scales: {
+                            x: {
+                              beginAtZero: true,
+                              ticks: {
+                                stepSize: 1,
+                                color: "#71717a",
+                                font: { size: 11 },
+                              },
+                              grid: { color: "#e4e4e7" },
+                            },
+                            y: {
+                              grid: { display: false },
+                              ticks: { color: "#52525b", font: { size: 11 } },
+                            },
+                          },
+                          plugins: {
+                            legend: { display: false },
+                          },
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Per-Site Breakdown Table */}
+            <div className="bg-white/80 backdrop-blur-sm border border-zinc-200/80 rounded-xl overflow-hidden shadow-sm">
+              <div className="px-5 py-4 border-b border-zinc-200/80 flex items-center justify-between">
+                <h2 className="text-sm text-zinc-950">Sites Breakdown</h2>
+                <span className="text-xs text-zinc-500">
+                  {allSiteStats.length} site{allSiteStats.length !== 1 ? "s" : ""}
+                </span>
+              </div>
+
+              {allSiteStats.length === 0 ? (
+                <div className="p-10 text-center text-xs text-zinc-500">
+                  No sites saved yet. Highlight text, add notes, or summarize a page to see your stats here.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-200/80 text-zinc-500 bg-zinc-50/60">
+                        <th className="px-5 py-3 font-normal">Site</th>
+                        <th className="px-4 py-3 font-normal text-right">Highlights</th>
+                        <th className="px-4 py-3 font-normal text-right">Notes</th>
+                        <th className="px-4 py-3 font-normal text-right">Summaries</th>
+                        <th className="px-4 py-3 font-normal text-right">Total</th>
+                        <th className="px-5 py-3 font-normal text-right">Last Saved</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {allSiteStats.map((site) => (
+                        <tr
+                          key={site.domain}
+                          onClick={() => {
+                            setSearchQuery(site.domain);
+                            setActiveTab("all");
+                          }}
+                          className="border-b border-zinc-200/60 last:border-b-0 hover:bg-blue-50/50 cursor-pointer transition-colors"
+                          title={`View items from ${site.domain}`}
+                        >
+                          <td className="px-5 py-3.5">
+                            <p className="text-zinc-950 truncate max-w-xs">{site.domain}</p>
+                            {site.title && (
+                              <p className="text-[11px] text-zinc-500 truncate max-w-xs mt-0.5">
+                                {site.title}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-right text-zinc-700">{site.highlights}</td>
+                          <td className="px-4 py-3.5 text-right text-zinc-700">{site.notes}</td>
+                          <td className="px-4 py-3.5 text-right text-zinc-700">{site.summaries}</td>
+                          <td className="px-4 py-3.5 text-right text-blue-700">{site.total}</td>
+                          <td className="px-5 py-3.5 text-right text-zinc-500">
+                            {formatDate(site.lastActive)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Empty State */}
-        {websiteGroups.length === 0 && (
+        {activeTab !== "profile" && websiteGroups.length === 0 && (
           <div className="text-center py-20 border border-dashed border-zinc-300/80 rounded-xl bg-white/75 backdrop-blur-sm">
             <img src="/icon.svg" alt="PageGist Logo Empty State" className="w-16 h-16 opacity-60 mx-auto mb-3 rounded-md object-cover" />
             <h2 className="text-lg font-normal text-zinc-950 mb-1">
@@ -428,7 +915,7 @@ export default function App() {
         )}
 
         {/* Website Grouped Sections */}
-        {websiteGroups.map((group, index) => {
+        {activeTab !== "profile" && websiteGroups.map((group, index) => {
             const totalGroupItems =
               group.annotations.length + group.notes.length + group.summaries.length;
             const isExpanded = !!expandedGroups[group.domain];
