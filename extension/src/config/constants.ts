@@ -1,4 +1,4 @@
-export const DEFAULT_API_URL = "http://localhost:5000/api";
+export const DEFAULT_API_URL = "https://note-helper-chrome-extension.onrender.com/api";
 
 export const STORAGE_KEYS = {
   ANNOTATIONS: "webmind_annotations",

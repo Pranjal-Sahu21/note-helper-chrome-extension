@@ -153,7 +153,7 @@ export default function App() {
               return;
             }
             try {
-              const res = await fetch("http://localhost:5000/api/summaries", {
+              const res = await fetch("https://note-helper-chrome-extension.onrender.com/api/summaries", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -188,7 +188,7 @@ export default function App() {
                 setExtractionResult({ title: "Generation Failed", textContent: errorMsg });
               }
             } catch (err) {
-              setExtractionResult({ title: "Failed", textContent: "Could not connect to backend server. Make sure it is running on port 5000." });
+              setExtractionResult({ title: "Failed", textContent: "Could not connect to the AI summary server. Please try again in a few seconds." });
             }
             setIsSummarizing(false);
           });
