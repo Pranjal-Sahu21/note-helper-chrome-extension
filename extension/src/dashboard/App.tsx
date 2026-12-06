@@ -15,6 +15,8 @@ import {
   Copy,
   Check,
   User,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -111,6 +113,18 @@ export default function App() {
   const [summaries, setSummaries] = useState<Summary[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [expandedSummaries, setExpandedSummaries] = useState<Record<string, boolean>>({});
+  const [fullScreenSummary, setFullScreenSummary] = useState<Summary | null>(null);
+  const [isFullScreenVisible, setIsFullScreenVisible] = useState<boolean>(false);
+  const [fullScreenOriginRect, setFullScreenOriginRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const fullScreenCloseTimerRef = useRef<number | null>(null);
+  const [isFullScreenHeaderVisible, setIsFullScreenHeaderVisible] = useState<boolean>(true);
+  const lastFullScreenScrollTopRef = useRef<number>(0);
+  const [copiedFullScreen, setCopiedFullScreen] = useState<boolean>(false);
   const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
   const [copiedRoute, setCopiedRoute] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
@@ -171,6 +185,80 @@ export default function App() {
     loadData();
   }, []);
 
+  const openFullScreenSummary = (summary: Summary) => {
+    if (fullScreenCloseTimerRef.current !== null) {
+      window.clearTimeout(fullScreenCloseTimerRef.current);
+      fullScreenCloseTimerRef.current = null;
+    }
+    const el = document.getElementById(`item-${summary.id}`);
+    const rect = el ? el.getBoundingClientRect() : null;
+    setFullScreenOriginRect(
+      rect
+        ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+        : null,
+    );
+    setIsFullScreenVisible(false);
+    setIsFullScreenHeaderVisible(true);
+    lastFullScreenScrollTopRef.current = 0;
+    setFullScreenSummary(summary);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setIsFullScreenVisible(true);
+      });
+    });
+  };
+
+  const closeFullScreenSummary = () => {
+    if (fullScreenSummary) {
+      const el = document.getElementById(`item-${fullScreenSummary.id}`);
+      const rect = el ? el.getBoundingClientRect() : null;
+      if (rect) {
+        setFullScreenOriginRect({
+          top: rect.top,
+          left: rect.left,
+          width: rect.width,
+          height: rect.height,
+        });
+      }
+    }
+    setIsFullScreenVisible(false);
+    if (fullScreenCloseTimerRef.current !== null) {
+      window.clearTimeout(fullScreenCloseTimerRef.current);
+    }
+    fullScreenCloseTimerRef.current = window.setTimeout(() => {
+      setFullScreenSummary(null);
+      setFullScreenOriginRect(null);
+      fullScreenCloseTimerRef.current = null;
+    }, 320);
+  };
+
+  useEffect(() => {
+    if (!fullScreenSummary) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeFullScreenSummary();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.paddingRight = prevBodyPaddingRight;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [fullScreenSummary]);
+
   const handleDeleteAnnotation = (id: string) => {
     setConfirmDialog({
       title: "Delete Highlight",
@@ -205,6 +293,9 @@ export default function App() {
       variant: "danger",
       onConfirm: async () => {
         await summaryStore.delete(id);
+        if (fullScreenSummary?.id === id) {
+          closeFullScreenSummary();
+        }
         loadData();
       },
     });
@@ -212,6 +303,47 @@ export default function App() {
 
   const toggleSummaryExpanded = (id: string) => {
     setExpandedSummaries((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleCopyFullScreenSummary = async (summary: Summary) => {
+    try {
+      await navigator.clipboard.writeText(summary.content);
+      setCopiedFullScreen(true);
+      setTimeout(() => setCopiedFullScreen(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
+  const executeDownloadFullScreenSummary = (summary: Summary) => {
+    const title = summary.pageTitle ? `# ${summary.pageTitle}\n\n` : "";
+    const meta = `Mode: ${summary.mode.toUpperCase()} | URL: ${summary.url}\n\n`;
+    const blob = new Blob([`${title}${meta}${summary.content}`], {
+      type: "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName = (summary.pageTitle || extractDomain(summary.url) || "summary")
+      .toLowerCase()
+      .replace(/[^a-z0-9.-]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.href = url;
+    a.download = `${safeName}-summary.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadFullScreenSummary = (summary: Summary) => {
+    const label = summary.pageTitle || extractDomain(summary.url) || "this summary";
+    setConfirmDialog({
+      title: "Export Summary as Markdown",
+      message: `Download the Markdown summary for "${label}"?`,
+      confirmLabel: "Download",
+      variant: "primary",
+      onConfirm: () => executeDownloadFullScreenSummary(summary),
+    });
   };
 
   const buildSiteMarkdown = (group: WebsiteGroup): string => {
@@ -528,6 +660,8 @@ export default function App() {
     {
       domain: string;
       title?: string;
+      titles: string[];
+      routes: string[];
       highlights: number;
       notes: number;
       summaries: number;
@@ -536,11 +670,13 @@ export default function App() {
     }
   > = {};
 
-  const touchSite = (domain: string, timestamp: number, title?: string) => {
+  const touchSite = (domain: string, timestamp: number, title?: string, url?: string) => {
     if (!siteStatsMap[domain]) {
       siteStatsMap[domain] = {
         domain,
         title,
+        titles: [],
+        routes: [],
         highlights: 0,
         notes: 0,
         summaries: 0,
@@ -551,6 +687,15 @@ export default function App() {
     if (!siteStatsMap[domain].title && title) {
       siteStatsMap[domain].title = title;
     }
+    if (title && !siteStatsMap[domain].titles.includes(title)) {
+      siteStatsMap[domain].titles.push(title);
+    }
+    if (url) {
+      const route = extractRoute(url) || "/";
+      if (!siteStatsMap[domain].routes.includes(route)) {
+        siteStatsMap[domain].routes.push(route);
+      }
+    }
     if (timestamp > siteStatsMap[domain].lastActive) {
       siteStatsMap[domain].lastActive = timestamp;
     }
@@ -558,21 +703,21 @@ export default function App() {
 
   annotations.forEach((a) => {
     const d = extractDomain(a.url) || "Unknown Site";
-    touchSite(d, a.createdAt, a.pageTitle);
+    touchSite(d, a.createdAt, a.pageTitle, a.url);
     siteStatsMap[d].highlights += 1;
     siteStatsMap[d].total += 1;
   });
 
   notes.forEach((n) => {
     const d = n.url ? extractDomain(n.url) : "General Notes";
-    touchSite(d, n.createdAt, n.pageTitle);
+    touchSite(d, n.createdAt, n.pageTitle, n.url);
     siteStatsMap[d].notes += 1;
     siteStatsMap[d].total += 1;
   });
 
   summaries.forEach((s) => {
     const d = s.url ? extractDomain(s.url) : "Unknown Site";
-    touchSite(d, s.createdAt, s.pageTitle);
+    touchSite(d, s.createdAt, s.pageTitle, s.url);
     siteStatsMap[d].summaries += 1;
     siteStatsMap[d].total += 1;
   });
@@ -1185,10 +1330,30 @@ export default function App() {
                         >
                           <td className="px-5 py-3.5">
                             <p className="text-zinc-950 truncate max-w-xs">{site.domain}</p>
-                            {site.title && (
-                              <p className="text-[11px] text-zinc-500 truncate max-w-xs mt-0.5">
-                                {site.title}
+                            {site.routes.length > 1 ? (
+                              <p
+                                className="text-[11px] text-zinc-500 truncate max-w-xs mt-0.5"
+                                title={
+                                  site.titles.length > 0
+                                    ? site.titles.join("\n")
+                                    : site.routes.join("\n")
+                                }
+                              >
+                                {site.routes.length} pages
+                                {site.titles.length > 0
+                                  ? ` · ${site.titles.slice(0, 2).join(", ")}${
+                                      site.titles.length > 2
+                                        ? ` +${site.titles.length - 2} more`
+                                        : ""
+                                    }`
+                                  : ""}
                               </p>
+                            ) : (
+                              site.title && (
+                                <p className="text-[11px] text-zinc-500 truncate max-w-xs mt-0.5">
+                                  {site.title}
+                                </p>
+                              )
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-right text-zinc-700">{site.highlights}</td>
@@ -1645,6 +1810,8 @@ export default function App() {
                     {rg.summaries.map((item) => {
                       const isSummaryExpanded = !!expandedSummaries[item.id];
                       const isLongSummary = item.content.length > 500;
+                      const isVeryLongSummary =
+                        item.content.length > 1000 || item.content.split("\n").length > 14;
                       return (
                         <div
                           key={item.id}
@@ -1679,23 +1846,38 @@ export default function App() {
                                 )}
                               </div>
 
-                              {isLongSummary && (
-                                <button
-                                  onClick={() => toggleSummaryExpanded(item.id)}
-                                  className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1 pt-0.5"
-                                >
-                                  {isSummaryExpanded ? (
-                                    <>
-                                      <span>Show Less</span>
-                                      <ChevronUp className="w-3.5 h-3.5" />
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>Read Full Summary</span>
-                                      <ChevronDown className="w-3.5 h-3.5" />
-                                    </>
+                              {(isLongSummary || isVeryLongSummary) && (
+                                <div className="flex items-center gap-4 pt-0.5 flex-wrap">
+                                  {isLongSummary && (
+                                    <button
+                                      onClick={() => toggleSummaryExpanded(item.id)}
+                                      className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                                    >
+                                      {isSummaryExpanded ? (
+                                        <>
+                                          <span>Show Less</span>
+                                          <ChevronUp className="w-3.5 h-3.5" />
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span>Read Full Summary</span>
+                                          <ChevronDown className="w-3.5 h-3.5" />
+                                        </>
+                                      )}
+                                    </button>
                                   )}
-                                </button>
+
+                                  {isVeryLongSummary && (
+                                    <button
+                                      onClick={() => openFullScreenSummary(item)}
+                                      className="text-xs text-zinc-600 hover:text-zinc-950 flex items-center gap-1 transition-colors"
+                                      title="View summary in full screen"
+                                    >
+                                      <Maximize2 className="w-3.5 h-3.5" />
+                                      <span>Full Screen</span>
+                                    </button>
+                                  )}
+                                </div>
                               )}
 
                               <div className="flex items-center gap-3 text-[11px] text-zinc-500 pt-1 font-normal flex-wrap">
@@ -1776,10 +1958,141 @@ export default function App() {
 
       </main>
 
+      {/* Full-Screen Summary Reader */}
+      {fullScreenSummary && (
+        <>
+          <div
+            className={`fixed inset-0 z-40 bg-zinc-950/20 backdrop-blur-sm transition-opacity duration-300 ease-out ${
+              isFullScreenVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
+          />
+          <div
+            style={{
+              top: isFullScreenVisible || !fullScreenOriginRect ? "0px" : `${fullScreenOriginRect.top}px`,
+              left: isFullScreenVisible || !fullScreenOriginRect ? "0px" : `${fullScreenOriginRect.left}px`,
+              width: isFullScreenVisible || !fullScreenOriginRect ? "100%" : `${fullScreenOriginRect.width}px`,
+              height: isFullScreenVisible || !fullScreenOriginRect ? "100%" : `${fullScreenOriginRect.height}px`,
+              borderRadius: isFullScreenVisible ? "0px" : "0.5rem",
+              opacity: isFullScreenVisible ? 1 : 0,
+              transition: isFullScreenVisible
+                ? "top 320ms cubic-bezier(0.22, 1, 0.36, 1), left 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out"
+                : "top 300ms cubic-bezier(0.22, 1, 0.36, 1), left 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-in 100ms",
+            }}
+            className={`fixed z-50 bg-[#f4f7fb] overflow-hidden shadow-2xl border border-zinc-200/80 ${
+              isFullScreenVisible ? "" : "pointer-events-none"
+            }`}
+          >
+            <header
+              className={`absolute top-0 inset-x-0 z-10 bg-white/90 backdrop-blur-md border-b border-zinc-200 px-6 py-3.5 transition-all duration-300 ease-out ${
+                !isFullScreenVisible
+                  ? "opacity-0 -translate-y-full"
+                  : isFullScreenHeaderVisible
+                    ? "opacity-100 translate-y-0 delay-75"
+                    : "opacity-0 -translate-y-full pointer-events-none"
+              }`}
+            >
+              <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">
+                      {fullScreenSummary.mode}
+                    </span>
+                    <h2 className="text-sm font-medium text-zinc-950 truncate">
+                      {fullScreenSummary.pageTitle || extractDomain(fullScreenSummary.url)}
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                    <span className="truncate" title={fullScreenSummary.url}>
+                      {extractDomain(fullScreenSummary.url)}
+                    </span>
+                    <span>•</span>
+                    <span className="shrink-0">{formatDate(fullScreenSummary.createdAt)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => handleCopyFullScreenSummary(fullScreenSummary)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200 transition-colors"
+                    title="Copy summary as Markdown"
+                  >
+                    {copiedFullScreen ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => handleDownloadFullScreenSummary(fullScreenSummary)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200 transition-colors"
+                    title="Download summary as Markdown"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </button>
+
+                  {fullScreenSummary.url && (
+                    <a
+                      href={fullScreenSummary.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-zinc-700 hover:text-blue-600 bg-white hover:bg-zinc-50 border border-zinc-200 transition-colors"
+                      title="Open source page"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Visit</span>
+                    </a>
+                  )}
+
+                  <button
+                    onClick={closeFullScreenSummary}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-white bg-zinc-900 hover:bg-zinc-800 transition-colors"
+                    title="Exit full screen (Esc)"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5" />
+                    <span>Exit Full Screen</span>
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <div
+              onScroll={(e) => {
+                const currentScrollTop = e.currentTarget.scrollTop;
+                const delta = currentScrollTop - lastFullScreenScrollTopRef.current;
+
+                if (currentScrollTop <= 16) {
+                  setIsFullScreenHeaderVisible(true);
+                } else if (delta > 8) {
+                  setIsFullScreenHeaderVisible(false);
+                } else if (delta < -8) {
+                  setIsFullScreenHeaderVisible(true);
+                }
+                lastFullScreenScrollTopRef.current = currentScrollTop;
+              }}
+              className={`h-full overflow-y-auto px-6 pt-24 pb-10 transition-opacity duration-150 ${
+                isFullScreenVisible ? "opacity-100 delay-75" : "opacity-0"
+              }`}
+            >
+              <article className="max-w-3xl mx-auto bg-white border border-zinc-200 rounded-2xl p-8 shadow-sm">
+                <MarkdownRenderer content={fullScreenSummary.content} />
+              </article>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* Confirmation Modal */}
       {confirmDialog && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/30 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/30 backdrop-blur-sm p-4"
           onClick={() => setConfirmDialog(null)}
         >
           <div
