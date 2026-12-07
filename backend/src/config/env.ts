@@ -14,6 +14,12 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().default("http://localhost:5173"),
   DATABASE_URL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+  AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+  AI_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(50000),
 });
 
 const parsed = envSchema.safeParse(process.env);

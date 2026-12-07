@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
+import { AppError } from "../utils/app-error";
 
 export function errorMiddleware(
-  err: Error,
+  err: Error & { type?: string; status?: number },
   req: Request,
   res: Response,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -12,6 +13,22 @@ export function errorMiddleware(
     res.status(400).json({
       error: "Validation Error",
       details: err.flatten().fieldErrors,
+    });
+    return;
+  }
+
+  if (err instanceof AppError) {
+    res.status(err.statusCode).json({
+      error: err.error,
+      message: err.message,
+    });
+    return;
+  }
+
+  if (err?.type === "entity.too.large" || err?.status === 413) {
+    res.status(413).json({
+      error: "Payload Too Large",
+      message: "Request body exceeds the maximum allowed size.",
     });
     return;
   }
