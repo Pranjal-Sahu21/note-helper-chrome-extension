@@ -68,47 +68,85 @@ export function removeNoteBadgeFromHighlight(annotationId: string): void {
   badges.forEach((b) => b.remove());
 }
 
+function createMarkElement(
+  color: AnnotationColor,
+  annotationId?: string,
+): HTMLElement {
+  const styles = COLOR_MAP[color] || COLOR_MAP.yellow;
+  const mark = document.createElement("mark");
+  mark.className = `webmind-highlight webmind-highlight-${color}`;
+  if (annotationId) {
+    mark.setAttribute("data-webmind-id", annotationId);
+  }
+  mark.style.backgroundColor = styles.bg;
+  mark.style.color = styles.text;
+  mark.style.borderBottom = `2px solid ${styles.border}`;
+  mark.style.borderRadius = "2px";
+  mark.style.padding = "0 1px";
+  mark.style.cursor = "pointer";
+  return mark;
+}
+
 export function applyHighlight(
   range: Range,
   color: AnnotationColor = "yellow",
   annotationId?: string,
   hasNote?: boolean
 ): HTMLElement[] {
-  const styles = COLOR_MAP[color] || COLOR_MAP.yellow;
   const createdMarks: HTMLElement[] = [];
 
-  try {
-    const mark = document.createElement("mark");
-    mark.className = `webmind-highlight webmind-highlight-${color}`;
-    if (annotationId) {
-      mark.setAttribute("data-webmind-id", annotationId);
-    }
-    mark.style.backgroundColor = styles.bg;
-    mark.style.color = styles.text;
-    mark.style.borderBottom = `2px solid ${styles.border}`;
-    mark.style.borderRadius = "2px";
-    mark.style.padding = "0 1px";
-    mark.style.cursor = "pointer";
-
-    range.surroundContents(mark);
-    createdMarks.push(mark);
-  } catch {
-    // If surroundContents fails (e.g. range spans multiple block containers), extract contents
+  if (
+    range.startContainer === range.endContainer &&
+    range.startContainer.nodeType === Node.TEXT_NODE
+  ) {
     try {
-      const fragment = range.extractContents();
-      const mark = document.createElement("mark");
-      mark.className = `webmind-highlight webmind-highlight-${color}`;
-      if (annotationId) {
-        mark.setAttribute("data-webmind-id", annotationId);
-      }
-      mark.style.backgroundColor = styles.bg;
-      mark.style.color = styles.text;
-      mark.style.borderBottom = `2px solid ${styles.border}`;
-      mark.style.borderRadius = "2px";
-      mark.style.cursor = "pointer";
-      mark.appendChild(fragment);
-      range.insertNode(mark);
+      const mark = createMarkElement(color, annotationId);
+      range.surroundContents(mark);
       createdMarks.push(mark);
+    } catch {
+      // Ignore single-node surround errors
+    }
+  } else {
+    try {
+      const root =
+        range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+          ? range.commonAncestorContainer
+          : range.commonAncestorContainer.parentElement || document.body;
+
+      const slices: Array<{ node: Text; start: number; end: number }> = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      let current: Node | null = walker.nextNode();
+
+      while (current) {
+        const parentEl = current.parentElement;
+        const isIgnored =
+          !parentEl ||
+          Boolean(parentEl.closest(".webmind-note-badge")) ||
+          parentEl.tagName === "SCRIPT" ||
+          parentEl.tagName === "STYLE" ||
+          parentEl.tagName === "NOSCRIPT";
+
+        if (!isIgnored && range.intersectsNode(current)) {
+          const textNode = current as Text;
+          const start =
+            textNode === range.startContainer ? range.startOffset : 0;
+          const end =
+            textNode === range.endContainer ? range.endOffset : textNode.length;
+          if (end > start && textNode.data.slice(start, end).length > 0) {
+            slices.push({ node: textNode, start, end });
+          }
+        }
+        current = walker.nextNode();
+      }
+
+      for (const slice of slices) {
+        const subRange = document.createRange();
+        subRange.setStart(slice.node, slice.start);
+        subRange.setEnd(slice.node, slice.end);
+        const mark = createMarkElement(color, annotationId);
+        subRange.surroundContents(mark);
+        createdMarks.push(mark);
+      }
     } catch {
       // Ignore fallback errors on complex selections
     }
