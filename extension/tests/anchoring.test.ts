@@ -107,4 +107,118 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
     expect(p.querySelectorAll("mark").length).toBe(0);
     expect(p.textContent).toBe("Alpha Beta Gamma");
   });
+
+  it("handles adjacent highlights without nesting or shifting offsets", () => {
+    document.body.innerHTML = '<div id="adj"><p>Hello world</p></div>';
+    const p = document.querySelector("#adj p")!;
+    const textNode = p.firstChild!;
+
+    // Capture anchors before mutating DOM (or sequentially)
+    const r1 = document.createRange();
+    r1.setStart(textNode, 0);
+    r1.setEnd(textNode, 6); // "Hello "
+    const a1 = createAnchorFromRange(r1);
+
+    applyHighlight(r1, "yellow", "adj_1");
+
+    // Second adjacent highlight right after "Hello "
+    const secondText = p.lastChild!;
+    const r2 = document.createRange();
+    r2.setStart(secondText, 0);
+    r2.setEnd(secondText, 5); // "world"
+    const a2 = createAnchorFromRange(r2);
+    expect(a2.startOffset).toBe(6);
+    expect(a2.endOffset).toBe(11);
+
+    applyHighlight(r2, "green", "adj_2");
+
+    // Simulate reload and restore both adjacent highlights
+    document.body.innerHTML = '<div id="adj"><p>Hello world</p></div>';
+    const restored1 = restoreRangeFromAnchor(a1)!;
+    expect(restored1.toString()).toBe("Hello ");
+    applyHighlight(restored1, "yellow", "adj_1");
+
+    const restored2 = restoreRangeFromAnchor(a2)!;
+    expect(restored2.toString()).toBe("world");
+    applyHighlight(restored2, "green", "adj_2");
+
+    const mark1 = document.querySelector('mark[data-webmind-id="adj_1"]')!;
+    const mark2 = document.querySelector('mark[data-webmind-id="adj_2"]')!;
+    expect(mark1.textContent).toBe("Hello ");
+    expect(mark2.textContent).toBe("world");
+    // Adjacent marks must not be nested inside each other
+    expect(mark1.contains(mark2)).toBe(false);
+    expect(mark2.contains(mark1)).toBe(false);
+
+    removeHighlightFromDom("adj_1");
+    expect(document.querySelectorAll('mark[data-webmind-id="adj_1"]').length).toBe(0);
+    expect(document.querySelector('mark[data-webmind-id="adj_2"]')!.textContent).toBe("world");
+  });
+
+  it("handles partially overlapping highlights on restore and removal", () => {
+    document.body.innerHTML = '<div id="ov"><p>Hello world from PageGist</p></div>';
+    const p = document.querySelector("#ov p")!;
+    const textNode = p.firstChild!;
+
+    const r1 = document.createRange();
+    r1.setStart(textNode, 0);
+    r1.setEnd(textNode, 11); // "Hello world"
+    const a1 = createAnchorFromRange(r1);
+
+    const r2 = document.createRange();
+    r2.setStart(textNode, 6);
+    r2.setEnd(textNode, 16); // "world from"
+    const a2 = createAnchorFromRange(r2);
+
+    // Simulate reload and restore both overlapping highlights
+    const restored1 = restoreRangeFromAnchor(a1)!;
+    expect(restored1.toString()).toBe("Hello world");
+    applyHighlight(restored1, "yellow", "ov_1");
+
+    const restored2 = restoreRangeFromAnchor(a2)!;
+    expect(restored2.toString()).toBe("world from");
+    applyHighlight(restored2, "blue", "ov_2");
+
+    expect(p.textContent).toBe("Hello world from PageGist");
+    expect(document.querySelectorAll('mark[data-webmind-id="ov_2"]').length).toBe(2);
+
+    // Removing the first highlight leaves the second highlight's text intact
+    removeHighlightFromDom("ov_1");
+    const remainingOv2 = Array.from(
+      document.querySelectorAll('mark[data-webmind-id="ov_2"]'),
+    )
+      .map((el) => el.textContent)
+      .join("");
+    expect(remainingOv2).toBe("world from");
+  });
+
+  it("handles nested overlapping highlights (inner then outer)", () => {
+    document.body.innerHTML = '<div id="nest"><p>Alpha Beta Gamma</p></div>';
+    const p = document.querySelector("#nest p")!;
+    const textNode = p.firstChild!;
+
+    const rInner = document.createRange();
+    rInner.setStart(textNode, 6);
+    rInner.setEnd(textNode, 10); // "Beta"
+    const aInner = createAnchorFromRange(rInner);
+
+    const rOuter = document.createRange();
+    rOuter.setStart(textNode, 0);
+    rOuter.setEnd(textNode, 16); // "Alpha Beta Gamma"
+    const aOuter = createAnchorFromRange(rOuter);
+
+    const restoredInner = restoreRangeFromAnchor(aInner)!;
+    applyHighlight(restoredInner, "pink", "nest_inner");
+
+    const restoredOuter = restoreRangeFromAnchor(aOuter)!;
+    expect(restoredOuter.toString()).toBe("Alpha Beta Gamma");
+    applyHighlight(restoredOuter, "orange", "nest_outer");
+
+    expect(p.textContent).toBe("Alpha Beta Gamma");
+
+    // Removing outer highlight preserves inner highlight
+    removeHighlightFromDom("nest_outer");
+    expect(document.querySelectorAll('mark[data-webmind-id="nest_outer"]').length).toBe(0);
+    expect(document.querySelector('mark[data-webmind-id="nest_inner"]')!.textContent).toBe("Beta");
+  });
 });

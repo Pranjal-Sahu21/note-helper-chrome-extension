@@ -280,8 +280,8 @@ export function restoreRangeFromAnchor(anchor: AnnotationAnchor): Range | null {
     const endElem = document.querySelector(anchor.endContainerPath);
 
     if (startElem && endElem) {
-      const startText = findTextNodeAtOffset(startElem, anchor.startOffset);
-      const endText = findTextNodeAtOffset(endElem, anchor.endOffset);
+      const startText = findTextNodeAtOffset(startElem, anchor.startOffset, false);
+      const endText = findTextNodeAtOffset(endElem, anchor.endOffset, true);
 
       if (startText.node && endText.node) {
         const range = document.createRange();
@@ -351,6 +351,7 @@ export function restoreRangeFromAnchor(anchor: AnnotationAnchor): Range | null {
 function findTextNodeAtOffset(
   element: Node,
   targetOffset: number,
+  isEnd = false,
 ): { node: Node | null; offset: number } {
   if (element.nodeType === Node.TEXT_NODE) {
     return {
@@ -372,7 +373,10 @@ function findTextNodeAtOffset(
     if (!isIgnoredTextNode(child)) {
       const length = child.textContent?.length || 0;
       lastValidNode = child;
-      if (accumulated + length >= targetOffset) {
+      const matches = isEnd
+        ? accumulated + length >= targetOffset
+        : accumulated + length > targetOffset;
+      if (matches) {
         return { node: child, offset: Math.max(0, targetOffset - accumulated) };
       }
       accumulated += length;
