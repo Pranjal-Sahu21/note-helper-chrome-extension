@@ -7,7 +7,7 @@ export class AnnotationStore {
 
   async getAll(): Promise<Annotation[]> {
     const list = await chromeStorage.get<Annotation[]>(this.key);
-    return list || [];
+    return Array.isArray(list) ? list : [];
   }
 
   async getByUrl(url: string): Promise<Annotation[]> {

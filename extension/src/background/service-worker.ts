@@ -1,9 +1,9 @@
 import { MessageRequest, MessageResponse } from "../messaging/message-types";
 
-console.log("[WebMind] Service worker initialized.");
+console.log("[PageGist] Service worker initialized.");
 
 chrome.runtime.onInstalled.addListener(() => {
-  console.log("[WebMind] Extension installed successfully.");
+  console.log("[PageGist] Extension installed successfully.");
 });
 
 chrome.runtime.onMessage.addListener(
@@ -13,7 +13,7 @@ chrome.runtime.onMessage.addListener(
     sendResponse: (response: MessageResponse) => void,
   ) => {
     console.log(
-      "[WebMind SW] Received message:",
+      "[PageGist SW] Received message:",
       message.type,
       "from tab:",
       sender.tab?.id,

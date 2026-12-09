@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { annotationStore } from "../src/storage/annotation-store";
 import { noteStore } from "../src/storage/note-store";
+import { chromeStorage, StorageError } from "../src/storage/chrome-storage";
 
 describe("Extension Storage Abstraction Layer", () => {
   beforeEach(async () => {
@@ -82,5 +83,77 @@ describe("Extension Storage Abstraction Layer", () => {
     await noteStore.delete(created.id);
     const afterDelete = await noteStore.getAll();
     expect(afterDelete).toHaveLength(0);
+  });
+
+  describe("Chrome Storage Error Handling", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("rejects set() with StorageError(QUOTA_EXCEEDED) when chrome.runtime.lastError reports quota exceeded", async () => {
+      vi.stubGlobal("chrome", {
+        runtime: {
+          lastError: { message: "QUOTA_BYTES quota exceeded" },
+        },
+        storage: {
+          local: {
+            get: (_keys: string[], cb: (res: Record<string, unknown>) => void) => cb({}),
+            set: (_items: Record<string, unknown>, cb: () => void) => cb(),
+            remove: (_keys: string[], cb: () => void) => cb(),
+            clear: (cb: () => void) => cb(),
+          },
+        },
+      });
+
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(chromeStorage.set("test_key", { data: 1 })).rejects.toMatchObject({
+        name: "StorageError",
+        code: "QUOTA_EXCEEDED",
+      });
+
+      // get() should safely return null instead of crashing on runtime.lastError
+      const readVal = await chromeStorage.get("test_key");
+      expect(readVal).toBeNull();
+      expect(consoleSpy).toHaveBeenCalled();
+    });
+
+    it("rejects set() with StorageError(CONTEXT_INVALIDATED) when chrome.storage.local throws synchronously", async () => {
+      vi.stubGlobal("chrome", {
+        runtime: {},
+        storage: {
+          local: {
+            get: () => {
+              throw new Error("Extension context invalidated.");
+            },
+            set: () => {
+              throw new Error("Extension context invalidated.");
+            },
+          },
+        },
+      });
+
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      let caught: unknown;
+      try {
+        await chromeStorage.set("test_key", { a: 1 });
+      } catch (err) {
+        caught = err;
+      }
+
+      expect(caught).toBeInstanceOf(StorageError);
+      expect((caught as StorageError).code).toBe("CONTEXT_INVALIDATED");
+
+      const readVal = await chromeStorage.get("test_key");
+      expect(readVal).toBeNull();
+    });
+
+    it("returns empty array when stored annotation data is corrupted (non-array)", async () => {
+      localStorage.setItem("webmind_annotations", JSON.stringify({ corrupted: true }));
+      const all = await annotationStore.getAll();
+      expect(all).toEqual([]);
+    });
   });
 });

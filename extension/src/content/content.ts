@@ -16,7 +16,7 @@ import {
 import { annotationStore } from "../storage/annotation-store";
 import { AnnotationColor } from "../types/annotation";
 
-console.log("[WebMind] Content script active on page:", window.location.href);
+console.log("[PageGist] Content script active on page:", window.location.href);
 
 let currentSelectionRange: Range | null = null;
 let currentSelectedText = "";
@@ -66,7 +66,7 @@ async function restoreStoredHighlights() {
       }, 500);
     }
   } catch (err) {
-    console.error("[WebMind] Failed to restore page highlights:", err);
+    console.error("[PageGist] Failed to restore page highlights:", err);
   }
 }
 
@@ -123,7 +123,7 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
           });
         }
       } catch (err) {
-        console.error("[WebMind] Error creating highlight:", err);
+        console.error("[PageGist] Error creating highlight:", err);
       } finally {
         currentSelectionRange = null;
         currentSelectedText = "";
@@ -226,7 +226,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         const result = extractPageContent();
         sendResponse(result);
       } catch (err) {
-        console.error("[WebMind] Extraction failed", err);
+        console.error("[PageGist] Extraction failed", err);
         sendResponse(null);
       }
       return false; // synchronous response

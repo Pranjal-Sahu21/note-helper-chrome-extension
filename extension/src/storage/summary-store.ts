@@ -7,7 +7,7 @@ export class SummaryStore {
 
   async getAll(): Promise<Summary[]> {
     const list = await chromeStorage.get<Summary[]>(this.key);
-    return list || [];
+    return Array.isArray(list) ? list : [];
   }
 
   async getByUrl(url: string): Promise<Summary[]> {

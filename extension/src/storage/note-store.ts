@@ -7,7 +7,7 @@ export class NoteStore {
 
   async getAll(): Promise<Note[]> {
     const list = await chromeStorage.get<Note[]>(this.key);
-    return list || [];
+    return Array.isArray(list) ? list : [];
   }
 
   async getByUrl(url: string): Promise<Note[]> {
