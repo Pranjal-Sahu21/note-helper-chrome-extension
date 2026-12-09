@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import routes from "./routes";
 import { env } from "./config/env";
+import { corsOptions } from "./config/cors";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { notFoundMiddleware } from "./middleware/not-found.middleware";
 import { requestLoggerMiddleware } from "./middleware/request-logger.middleware";
@@ -14,7 +15,7 @@ export const app = express();
 app.set("trust proxy", 1);
 
 app.use(helmet());
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json({ limit: "256kb" }));
 app.use(requestLoggerMiddleware);
 

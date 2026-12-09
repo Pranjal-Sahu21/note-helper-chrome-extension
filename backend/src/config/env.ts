@@ -12,6 +12,8 @@ const envSchema = z.object({
     .transform((val) => parseInt(val, 10))
     .default("5000"),
   FRONTEND_URL: z.string().default("http://localhost:5173"),
+  ALLOWED_ORIGINS: z.string().optional(),
+  ALLOWED_EXTENSION_IDS: z.string().optional(),
   DATABASE_URL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
