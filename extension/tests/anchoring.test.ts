@@ -221,4 +221,100 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
     expect(document.querySelectorAll('mark[data-webmind-id="nest_outer"]').length).toBe(0);
     expect(document.querySelector('mark[data-webmind-id="nest_inner"]')!.textContent).toBe("Beta");
   });
+
+  describe("Page Modifications & Missing Content", () => {
+    it("restores highlight when new elements are inserted above it (shifted DOM path)", () => {
+      document.body.innerHTML = `
+        <main id="content">
+          <p>Target sentence for PageGist highlight.</p>
+        </main>
+      `;
+
+      const p = document.querySelector("#content p")!;
+      const textNode = p.firstChild!;
+      const idx = textNode.textContent!.indexOf("PageGist highlight");
+
+      const range = document.createRange();
+      range.setStart(textNode, idx);
+      range.setEnd(textNode, idx + "PageGist highlight".length);
+      const anchor = createAnchorFromRange(range);
+
+      // Modify page: insert banner + extra paragraph above the target
+      const main = document.querySelector("#content")!;
+      const banner = document.createElement("p");
+      banner.textContent = "Breaking announcement banner inserted above.";
+      main.insertBefore(banner, p);
+
+      const restored = restoreRangeFromAnchor(anchor);
+      expect(restored).not.toBeNull();
+      expect(restored!.toString()).toBe("PageGist highlight");
+    });
+
+    it("restores highlight when text is inserted before it in the same paragraph (shifted offsets)", () => {
+      document.body.innerHTML =
+        '<div id="edit"><p>Original intro and key takeaway here.</p></div>';
+
+      const p = document.querySelector("#edit p")!;
+      const textNode = p.firstChild!;
+      const idx = textNode.textContent!.indexOf("key takeaway");
+
+      const range = document.createRange();
+      range.setStart(textNode, idx);
+      range.setEnd(textNode, idx + "key takeaway".length);
+      const anchor = createAnchorFromRange(range);
+
+      // Modify paragraph text before the highlight
+      p.textContent = "Updated longer prefix before Original intro and key takeaway here.";
+
+      const restored = restoreRangeFromAnchor(anchor);
+      expect(restored).not.toBeNull();
+      expect(restored!.toString()).toBe("key takeaway");
+    });
+
+    it("returns null cleanly when highlighted content is missing or deleted", () => {
+      document.body.innerHTML =
+        '<div id="gone"><p>This paragraph will be removed later.</p></div>';
+
+      const p = document.querySelector("#gone p")!;
+      const range = document.createRange();
+      range.setStart(p.firstChild!, 5);
+      range.setEnd(p.firstChild!, 14); // "paragraph"
+      const anchor = createAnchorFromRange(range);
+
+      // Remove the paragraph completely
+      p.remove();
+
+      const restored = restoreRangeFromAnchor(anchor);
+      expect(restored).toBeNull();
+    });
+
+    it("returns null instead of false-positive matching when content at old offset is replaced or truncated", () => {
+      document.body.innerHTML =
+        '<div id="rep"><p>Important architecture overview for the system.</p></div>';
+
+      const p = document.querySelector("#rep p")!;
+      const range = document.createRange();
+      range.setStart(p.firstChild!, 0);
+      range.setEnd(p.firstChild!, 31); // "Important architecture overview"
+      const anchor = createAnchorFromRange(range);
+
+      // Replace with a truncated fragment ("Important") + unrelated text
+      p.textContent = "Important note only.";
+
+      const restored = restoreRangeFromAnchor(anchor);
+      expect(restored).toBeNull();
+    });
+
+    it("returns null safely when document.body is empty", () => {
+      document.body.innerHTML = "";
+      const restored = restoreRangeFromAnchor({
+        startContainerPath: "p:nth-of-type(1)",
+        endContainerPath: "p:nth-of-type(1)",
+        startOffset: 0,
+        endOffset: 10,
+        exactText: "Missing text",
+      });
+      expect(restored).toBeNull();
+    });
+  });
 });

@@ -271,8 +271,15 @@ export function createAnchorFromRange(range: Range): AnnotationAnchor {
   };
 }
 
+function normalizeWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function restoreRangeFromAnchor(anchor: AnnotationAnchor): Range | null {
   if (!anchor || !anchor.exactText) return null;
+
+  const expectedNormalized = normalizeWhitespace(anchor.exactText);
+  if (!expectedNormalized) return null;
 
   // 1. Primary Strategy: DOM Selector Path + Element-Relative Offsets
   try {
@@ -292,8 +299,7 @@ export function restoreRangeFromAnchor(anchor: AnnotationAnchor): Range | null {
         if (
           rangeText.length > 0 &&
           (rangeText === anchor.exactText ||
-            rangeText.includes(anchor.exactText) ||
-            anchor.exactText.includes(rangeText))
+            normalizeWhitespace(rangeText) === expectedNormalized)
         ) {
           return range;
         }
