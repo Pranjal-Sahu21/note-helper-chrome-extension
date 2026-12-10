@@ -1,4 +1,4 @@
-# WebMind Express REST Backend Service
+# PageGist Express REST Backend Service
 
 Node.js REST API service built with TypeScript, Express, Zod, Helmet, Pino, and Prisma ORM.
 

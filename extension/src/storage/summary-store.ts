@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from "../config/constants";
 import { chromeStorage } from "./chrome-storage";
 
 export class SummaryStore {
-  private key = "webmind_summaries";
+  private key = "pagegist_summaries";
 
   async getAll(): Promise<Summary[]> {
     const list = await chromeStorage.get<Summary[]>(this.key);

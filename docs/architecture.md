@@ -1,8 +1,8 @@
-# System Architecture — WebMind
+# System Architecture — PageGist
 
 ## Overview
 
-WebMind is designed as a hybrid extension-first architecture. It prioritizes local offline-first user experience using Chrome extension storage APIs while maintaining a structured REST backend integration path for future AI workflows and cross-device sync.
+PageGist is designed as a hybrid extension-first architecture. It prioritizes local offline-first user experience using Chrome extension storage APIs while maintaining a structured REST backend integration path for future AI workflows and cross-device sync.
 
 ```text
 +-------------------------------------------------------------------+

@@ -1,10 +1,10 @@
 export const DEFAULT_API_URL = "https://note-helper-chrome-extension.onrender.com/api";
 
 export const STORAGE_KEYS = {
-  ANNOTATIONS: "webmind_annotations",
-  NOTES: "webmind_notes",
-  SUMMARIES: "webmind_summaries",
-  SETTINGS: "webmind_settings",
+  ANNOTATIONS: "pagegist_annotations",
+  NOTES: "pagegist_notes",
+  SUMMARIES: "pagegist_summaries",
+  SETTINGS: "pagegist_settings",
 } as const;
 
 export const DEFAULT_SETTINGS = {

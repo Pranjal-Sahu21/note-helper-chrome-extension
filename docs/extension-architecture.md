@@ -1,4 +1,4 @@
-# Extension Architecture — WebMind
+# Extension Architecture — PageGist
 
 ## Components
 
@@ -6,7 +6,7 @@ The Chrome Extension uses Manifest V3 and consists of 5 main operational executi
 
 ### 1. React Popup (`src/popup/`)
 
-- Renders when the user clicks the WebMind toolbar extension icon.
+- Renders when the user clicks the PageGist toolbar extension icon.
 - Provides quick actions: Summarize current page, Listen to audio, Add quick note, View recent annotations, and Navigate to Dashboard.
 
 ### 2. Dashboard Page (`src/dashboard/`)

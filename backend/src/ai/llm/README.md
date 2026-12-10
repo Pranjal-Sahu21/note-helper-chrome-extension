@@ -1,4 +1,4 @@
-# AI LLM Architecture — WebMind
+# AI LLM Architecture — PageGist
 
 ## Future Integration Pipeline
 

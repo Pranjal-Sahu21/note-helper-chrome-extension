@@ -108,7 +108,7 @@ export function injectFloatingToolbar(
   }
 
   hostElement = document.createElement("div");
-  hostElement.id = "webmind-toolbar-host";
+  hostElement.id = "pagegist-toolbar-host";
   hostElement.style.position = "absolute";
   hostElement.style.top = `${top}px`;
   hostElement.style.left = `${left}px`;
@@ -289,16 +289,16 @@ export function injectFloatingToolbar(
         <button class="color-btn orange" data-color="orange" title="Orange"></button>
       </div>
       <div class="divider"></div>
-      <button class="secondary-btn" id="webmind-toggle-note-btn" title="Add Note">
+      <button class="secondary-btn" id="pagegist-toggle-note-btn" title="Add Note">
         <span>📝 Note</span>
       </button>
-      <button class="btn" id="webmind-save-btn">
+      <button class="btn" id="pagegist-save-btn">
         <span>Highlight</span>
       </button>
-      <button class="close-btn" id="webmind-close-btn" title="Dismiss">✕</button>
+      <button class="close-btn" id="pagegist-close-btn" title="Dismiss">✕</button>
     </div>
-    <div class="note-input-container" id="webmind-note-container">
-      <input type="text" class="note-input" id="webmind-note-input" placeholder="Type an optional note..." />
+    <div class="note-input-container" id="pagegist-note-container">
+      <input type="text" class="note-input" id="pagegist-note-input" placeholder="Type an optional note..." />
     </div>
   `;
 
@@ -322,13 +322,13 @@ export function injectFloatingToolbar(
   });
 
   const noteToggleBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-toggle-note-btn",
+    "#pagegist-toggle-note-btn",
   );
   const noteContainer = wrapper.querySelector<HTMLDivElement>(
-    "#webmind-note-container",
+    "#pagegist-note-container",
   );
   const noteInput = wrapper.querySelector<HTMLInputElement>(
-    "#webmind-note-input",
+    "#pagegist-note-input",
   );
 
   if (noteToggleBtn && noteContainer && noteInput) {
@@ -352,7 +352,7 @@ export function injectFloatingToolbar(
   }
 
   const saveBtn =
-    wrapper.querySelector<HTMLButtonElement>("#webmind-save-btn");
+    wrapper.querySelector<HTMLButtonElement>("#pagegist-save-btn");
   if (saveBtn) {
     saveBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -363,7 +363,7 @@ export function injectFloatingToolbar(
   }
 
   const closeBtn =
-    wrapper.querySelector<HTMLButtonElement>("#webmind-close-btn");
+    wrapper.querySelector<HTMLButtonElement>("#pagegist-close-btn");
   if (closeBtn) {
     closeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -402,7 +402,7 @@ export function injectHighlightMenu(
   if (left < 10) left = 10;
 
   hostElement = document.createElement("div");
-  hostElement.id = "webmind-toolbar-host";
+  hostElement.id = "pagegist-toolbar-host";
   hostElement.style.position = "absolute";
   hostElement.style.top = `${top}px`;
   hostElement.style.left = `${left}px`;
@@ -568,21 +568,21 @@ export function injectHighlightMenu(
           <circle cx="6" cy="10" r="1"/>
         </svg>
       </div>
-      <button class="btn" id="webmind-edit-note-btn">
+      <button class="btn" id="pagegist-edit-note-btn">
         <span>📝 Note</span>
       </button>
-      <button class="delete-btn" id="webmind-delete-highlight-btn">
+      <button class="delete-btn" id="pagegist-delete-highlight-btn">
         <span>🗑 Delete</span>
       </button>
-      <button class="close-btn" id="webmind-close-menu-btn" title="Dismiss">✕</button>
+      <button class="close-btn" id="pagegist-close-menu-btn" title="Dismiss">✕</button>
     </div>
-    <div class="edit-note-box" id="webmind-note-editor">
-      <textarea class="note-textarea" id="webmind-note-textarea" placeholder="Add or edit note...">${
+    <div class="edit-note-box" id="pagegist-note-editor">
+      <textarea class="note-textarea" id="pagegist-note-textarea" placeholder="Add or edit note...">${
         options.currentNote || ""
       }</textarea>
       <div style="display: flex; justify-content: flex-end; gap: 6px;">
-        <button class="clear-note-btn" id="webmind-clear-note-btn">Clear Note</button>
-        <button class="save-note-btn" id="webmind-save-note-btn">Save Note</button>
+        <button class="clear-note-btn" id="pagegist-clear-note-btn">Clear Note</button>
+        <button class="save-note-btn" id="pagegist-save-note-btn">Save Note</button>
       </div>
     </div>
   `;
@@ -596,19 +596,19 @@ export function injectHighlightMenu(
   makeDraggable(wrapper, hostElement);
 
   const editNoteBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-edit-note-btn",
+    "#pagegist-edit-note-btn",
   );
   const noteEditorBox = wrapper.querySelector<HTMLDivElement>(
-    "#webmind-note-editor",
+    "#pagegist-note-editor",
   );
   const noteTextarea = wrapper.querySelector<HTMLTextAreaElement>(
-    "#webmind-note-textarea",
+    "#pagegist-note-textarea",
   );
   const saveNoteBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-save-note-btn",
+    "#pagegist-save-note-btn",
   );
   const clearNoteBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-clear-note-btn",
+    "#pagegist-clear-note-btn",
   );
 
   if (editNoteBtn && noteEditorBox && noteTextarea && saveNoteBtn && clearNoteBtn) {
@@ -652,7 +652,7 @@ export function injectHighlightMenu(
   }
 
   const deleteBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-delete-highlight-btn",
+    "#pagegist-delete-highlight-btn",
   );
   if (deleteBtn) {
     deleteBtn.addEventListener("click", (e) => {
@@ -663,7 +663,7 @@ export function injectHighlightMenu(
   }
 
   const closeBtn = wrapper.querySelector<HTMLButtonElement>(
-    "#webmind-close-menu-btn",
+    "#pagegist-close-menu-btn",
   );
   if (closeBtn) {
     closeBtn.addEventListener("click", (e) => {

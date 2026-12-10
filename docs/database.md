@@ -1,4 +1,4 @@
-# Database Schema & Models — WebMind
+# Database Schema & Models — PageGist
 
 ## Entities & Relationships
 

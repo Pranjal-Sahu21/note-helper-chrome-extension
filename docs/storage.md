@@ -1,4 +1,4 @@
-# Storage Architecture & Abstraction — WebMind
+# Storage Architecture & Abstraction — PageGist
 
 ## Storage Evolution Phases
 

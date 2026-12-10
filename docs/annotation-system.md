@@ -1,4 +1,4 @@
-# Annotation System & Anchoring — WebMind
+# Annotation System & Anchoring — PageGist
 
 ## Why Simple Offsets Fail
 
@@ -23,7 +23,7 @@ If a page prepends a single header or ad block, all global character offsets bre
 
 ## Robust Multi-Strategy Anchoring Model
 
-To ensure highlights survive DOM mutations and minor webpage re-renders, WebMind anchors utilize a multi-factor `AnnotationAnchor`:
+To ensure highlights survive DOM mutations and minor webpage re-renders, PageGist anchors utilize a multi-factor `AnnotationAnchor`:
 
 ```ts
 export interface AnnotationAnchor {

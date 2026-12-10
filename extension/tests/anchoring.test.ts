@@ -100,7 +100,7 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
     const marks = applyHighlight(range, "blue", "ann_multi_1", true);
     expect(marks.length).toBe(3);
     expect(p.querySelector("strong")).not.toBeNull();
-    expect(p.querySelector(".webmind-note-badge")).not.toBeNull();
+    expect(p.querySelector(".pagegist-note-badge")).not.toBeNull();
 
     const removed = removeHighlightFromDom("ann_multi_1");
     expect(removed).toBe(true);
@@ -142,8 +142,8 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
     expect(restored2.toString()).toBe("world");
     applyHighlight(restored2, "green", "adj_2");
 
-    const mark1 = document.querySelector('mark[data-webmind-id="adj_1"]')!;
-    const mark2 = document.querySelector('mark[data-webmind-id="adj_2"]')!;
+    const mark1 = document.querySelector('mark[data-pagegist-id="adj_1"]')!;
+    const mark2 = document.querySelector('mark[data-pagegist-id="adj_2"]')!;
     expect(mark1.textContent).toBe("Hello ");
     expect(mark2.textContent).toBe("world");
     // Adjacent marks must not be nested inside each other
@@ -151,8 +151,8 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
     expect(mark2.contains(mark1)).toBe(false);
 
     removeHighlightFromDom("adj_1");
-    expect(document.querySelectorAll('mark[data-webmind-id="adj_1"]').length).toBe(0);
-    expect(document.querySelector('mark[data-webmind-id="adj_2"]')!.textContent).toBe("world");
+    expect(document.querySelectorAll('mark[data-pagegist-id="adj_1"]').length).toBe(0);
+    expect(document.querySelector('mark[data-pagegist-id="adj_2"]')!.textContent).toBe("world");
   });
 
   it("handles partially overlapping highlights on restore and removal", () => {
@@ -180,12 +180,12 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
     applyHighlight(restored2, "blue", "ov_2");
 
     expect(p.textContent).toBe("Hello world from PageGist");
-    expect(document.querySelectorAll('mark[data-webmind-id="ov_2"]').length).toBe(2);
+    expect(document.querySelectorAll('mark[data-pagegist-id="ov_2"]').length).toBe(2);
 
     // Removing the first highlight leaves the second highlight's text intact
     removeHighlightFromDom("ov_1");
     const remainingOv2 = Array.from(
-      document.querySelectorAll('mark[data-webmind-id="ov_2"]'),
+      document.querySelectorAll('mark[data-pagegist-id="ov_2"]'),
     )
       .map((el) => el.textContent)
       .join("");
@@ -218,8 +218,8 @@ describe("Multi-Text-Node & Repeated Text Anchoring", () => {
 
     // Removing outer highlight preserves inner highlight
     removeHighlightFromDom("nest_outer");
-    expect(document.querySelectorAll('mark[data-webmind-id="nest_outer"]').length).toBe(0);
-    expect(document.querySelector('mark[data-webmind-id="nest_inner"]')!.textContent).toBe("Beta");
+    expect(document.querySelectorAll('mark[data-pagegist-id="nest_outer"]').length).toBe(0);
+    expect(document.querySelector('mark[data-pagegist-id="nest_inner"]')!.textContent).toBe("Beta");
   });
 
   describe("Page Modifications & Missing Content", () => {

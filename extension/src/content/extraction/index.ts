@@ -48,7 +48,7 @@ export function extractPageContent(): ExtractionResult | null {
       lang: article.lang || '',
     };
   } catch (error) {
-    console.error('[WebMind] Content extraction failed:', error);
+    console.error('[PageGist] Content extraction failed:', error);
     return null;
   }
 }

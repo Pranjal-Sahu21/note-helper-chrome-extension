@@ -20,18 +20,18 @@ describe("Phase 2 — Selection & Anchoring Engine", () => {
   it("should generate AnnotationAnchor from Range", () => {
     const p = document.createElement("p");
     p.textContent =
-      "WebMind transforms the web into your personal knowledge base.";
+      "PageGist transforms the web into your personal knowledge base.";
     document.body.appendChild(p);
 
     const range = document.createRange();
     range.setStart(p.firstChild!, 0);
-    range.setEnd(p.firstChild!, 7); // "WebMind"
+    range.setEnd(p.firstChild!, 8); // "PageGist"
 
     const anchor = createAnchorFromRange(range);
 
-    expect(anchor.exactText).toBe("WebMind");
+    expect(anchor.exactText).toBe("PageGist");
     expect(anchor.startOffset).toBe(0);
-    expect(anchor.endOffset).toBe(7);
+    expect(anchor.endOffset).toBe(8);
     expect(anchor.startContainerPath).toBeDefined();
 
     document.body.removeChild(p);

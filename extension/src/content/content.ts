@@ -53,7 +53,7 @@ async function restoreStoredHighlights() {
     const targetId = getHighlightTargetId();
     if (targetId) {
       setTimeout(() => {
-        const targetElement = document.querySelector(`mark[data-webmind-id="${targetId}"]`) as HTMLElement;
+        const targetElement = document.querySelector(`mark[data-pagegist-id="${targetId}"]`) as HTMLElement;
         if (targetElement) {
           targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
           targetElement.style.transition = "outline 0.3s ease";
@@ -140,13 +140,13 @@ function handleSelectionCheck(mouseEvent?: MouseEvent) {
 document.addEventListener("click", (event: MouseEvent) => {
   const target = event.target as HTMLElement;
 
-  const badgeTarget = target?.closest<HTMLElement>(".webmind-note-badge");
-  const markTarget = target?.closest<HTMLElement>("mark.webmind-highlight");
+  const badgeTarget = target?.closest<HTMLElement>(".pagegist-note-badge");
+  const markTarget = target?.closest<HTMLElement>("mark.pagegist-highlight");
 
-  // 1. Check if clicking on an existing WebMind Highlight mark or note badge
+  // 1. Check if clicking on an existing PageGist Highlight mark or note badge
   if (badgeTarget || markTarget) {
     event.stopPropagation();
-    const annotationId = (badgeTarget || markTarget)?.getAttribute("data-webmind-id");
+    const annotationId = (badgeTarget || markTarget)?.getAttribute("data-pagegist-id");
     const elementForRect = badgeTarget || markTarget;
     if (annotationId && elementForRect) {
       const rect = elementForRect.getBoundingClientRect();
@@ -181,8 +181,8 @@ document.addEventListener("click", (event: MouseEvent) => {
   // 2. Otherwise handle text selection check
   if (
     target &&
-    (target.id === "webmind-toolbar-host" ||
-      target.closest("#webmind-toolbar-host"))
+    (target.id === "pagegist-toolbar-host" ||
+      target.closest("#pagegist-toolbar-host"))
   ) {
     return; // Don't re-trigger on clicking inside toolbar
   }
@@ -210,7 +210,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     }
     if (message.type === "SCROLL_TO_HIGHLIGHT" && message.payload?.id) {
       const targetId = message.payload.id;
-      const targetElement = document.querySelector(`mark[data-webmind-id="${targetId}"]`) as HTMLElement;
+      const targetElement = document.querySelector(`mark[data-pagegist-id="${targetId}"]`) as HTMLElement;
       if (targetElement) {
         targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
         targetElement.style.transition = "outline 0.3s ease";

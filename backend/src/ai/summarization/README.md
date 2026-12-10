@@ -1,4 +1,4 @@
-# Summarization Module Architecture — WebMind
+# Summarization Module Architecture — PageGist
 
 ## Summary Modes
 
@@ -9,7 +9,7 @@
 
 ## Content Extraction Strategy
 
-WebMind content extraction filters noise prior to LLM processing:
+PageGist content extraction filters noise prior to LLM processing:
 
 - **Filtered Elements**: `navbar`, `header`, `footer`, `aside`, `.ad`, `#comments`, `.sidebar`, cookie consent banners.
 - **Retained Elements**: `<article>`, `p`, `h1`-`h6`, `ul`, `ol`, `blockquote`.

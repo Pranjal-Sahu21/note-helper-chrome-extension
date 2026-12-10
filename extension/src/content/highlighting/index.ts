@@ -33,8 +33,8 @@ const COLOR_MAP: Record<
 
 export function createNoteBadge(annotationId: string): HTMLElement {
   const badge = document.createElement("span");
-  badge.className = "webmind-note-badge";
-  badge.setAttribute("data-webmind-id", annotationId);
+  badge.className = "pagegist-note-badge";
+  badge.setAttribute("data-pagegist-id", annotationId);
   badge.title = "View attached note";
   badge.textContent = "✏️";
   badge.style.display = "inline-flex";
@@ -52,18 +52,18 @@ export function createNoteBadge(annotationId: string): HTMLElement {
 
 export function addNoteBadgeToHighlight(annotationId: string): void {
   const marks = document.querySelectorAll<HTMLElement>(
-    `mark[data-webmind-id="${annotationId}"]`
+    `mark[data-pagegist-id="${annotationId}"]`
   );
   if (!marks.length) return;
   const lastMark = marks[marks.length - 1];
-  if (!lastMark.querySelector(`.webmind-note-badge[data-webmind-id="${annotationId}"]`)) {
+  if (!lastMark.querySelector(`.pagegist-note-badge[data-pagegist-id="${annotationId}"]`)) {
     lastMark.appendChild(createNoteBadge(annotationId));
   }
 }
 
 export function removeNoteBadgeFromHighlight(annotationId: string): void {
   const badges = document.querySelectorAll<HTMLElement>(
-    `.webmind-note-badge[data-webmind-id="${annotationId}"]`
+    `.pagegist-note-badge[data-pagegist-id="${annotationId}"]`
   );
   badges.forEach((b) => b.remove());
 }
@@ -74,9 +74,9 @@ function createMarkElement(
 ): HTMLElement {
   const styles = COLOR_MAP[color] || COLOR_MAP.yellow;
   const mark = document.createElement("mark");
-  mark.className = `webmind-highlight webmind-highlight-${color}`;
+  mark.className = `pagegist-highlight pagegist-highlight-${color}`;
   if (annotationId) {
-    mark.setAttribute("data-webmind-id", annotationId);
+    mark.setAttribute("data-pagegist-id", annotationId);
   }
   mark.style.backgroundColor = styles.bg;
   mark.style.color = styles.text;
@@ -121,7 +121,7 @@ export function applyHighlight(
         const parentEl = current.parentElement;
         const isIgnored =
           !parentEl ||
-          Boolean(parentEl.closest(".webmind-note-badge")) ||
+          Boolean(parentEl.closest(".pagegist-note-badge")) ||
           parentEl.tagName === "SCRIPT" ||
           parentEl.tagName === "STYLE" ||
           parentEl.tagName === "NOSCRIPT";
@@ -163,7 +163,7 @@ export function removeHighlightFromDom(annotationId: string): boolean {
   removeNoteBadgeFromHighlight(annotationId);
 
   const marks = document.querySelectorAll<HTMLElement>(
-    `mark[data-webmind-id="${annotationId}"]`
+    `mark[data-pagegist-id="${annotationId}"]`
   );
   if (!marks.length) return false;
 

@@ -151,7 +151,7 @@ describe("Extension Storage Abstraction Layer", () => {
     });
 
     it("returns empty array when stored annotation data is corrupted (non-array)", async () => {
-      localStorage.setItem("webmind_annotations", JSON.stringify({ corrupted: true }));
+      localStorage.setItem("pagegist_annotations", JSON.stringify({ corrupted: true }));
       const all = await annotationStore.getAll();
       expect(all).toEqual([]);
     });

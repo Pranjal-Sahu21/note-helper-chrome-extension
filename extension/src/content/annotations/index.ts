@@ -6,7 +6,7 @@ const CONTEXT_LENGTH = 32;
 function isIgnoredTextNode(node: Node): boolean {
   const parent = node.parentElement;
   if (!parent) return true;
-  if (parent.closest(".webmind-note-badge")) return true;
+  if (parent.closest(".pagegist-note-badge")) return true;
   const tag = parent.tagName;
   return tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT";
 }

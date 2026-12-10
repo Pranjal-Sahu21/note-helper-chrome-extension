@@ -1,4 +1,4 @@
-# Backend Architecture — WebMind
+# Backend Architecture — PageGist
 
 ## Layered Design Pattern
 

@@ -1,4 +1,4 @@
-# Text-to-Speech (TTS) Module Architecture — WebMind
+# Text-to-Speech (TTS) Module Architecture — PageGist
 
 ## Future Audio Modes
 

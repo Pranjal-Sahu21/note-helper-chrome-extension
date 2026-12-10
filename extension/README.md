@@ -1,4 +1,4 @@
-# WebMind Chrome Extension
+# PageGist Chrome Extension
 
 The frontend extension workspace built with React 18, Vite, TypeScript, and Tailwind CSS.
 

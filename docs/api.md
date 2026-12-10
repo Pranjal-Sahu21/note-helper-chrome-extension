@@ -1,4 +1,4 @@
-# API Specification — WebMind Backend
+# API Specification — PageGist Backend
 
 Base URL: `http://localhost:5000/api`
 
