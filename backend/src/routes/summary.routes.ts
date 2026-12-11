@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import {
   generateSummary,
+  getSummaries,
   getSummaryById,
 } from "../controllers/summary.controller";
 import { createSummarySchema } from "../validators/summary.validator";
@@ -32,6 +33,7 @@ function validateBody(schema: typeof createSummarySchema) {
   };
 }
 
+router.get("/summaries", getSummaries);
 router.post(
   "/summaries",
   aiSummaryRateLimiter,

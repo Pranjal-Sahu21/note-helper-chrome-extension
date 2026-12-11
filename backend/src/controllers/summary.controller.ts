@@ -14,6 +14,20 @@ export async function generateSummary(
   }
 }
 
+export async function getSummaries(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const urlFilter = req.query.url as string | undefined;
+    const summaries = await summaryService.getAll(urlFilter);
+    res.status(200).json(summaries);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getSummaryById(
   req: Request,
   res: Response,
@@ -21,7 +35,11 @@ export async function getSummaryById(
 ) {
   try {
     const result = await summaryService.getById(req.params.id);
-    res.json(result);
+    if (!result) {
+      res.status(404).json({ error: "Summary not found" });
+      return;
+    }
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }
