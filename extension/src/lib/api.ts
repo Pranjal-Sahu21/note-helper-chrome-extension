@@ -1,4 +1,5 @@
 import { Annotation } from "../types/annotation";
+import { Note } from "../types/note";
 import { Summary, SummaryMode } from "../types/summary";
 import { AudioSummary } from "../types/audio";
 import { DEFAULT_API_URL } from "../config/constants";
@@ -73,5 +74,21 @@ export async function generateAudio(summaryId: string): Promise<AudioSummary> {
   return fetchJson<AudioSummary>("/audio", {
     method: "POST",
     body: JSON.stringify({ summaryId }),
+  });
+}
+
+export interface SyncResponse {
+  synced: { annotations: number; notes: number; summaries: number };
+  skipped: { annotations: number; notes: number; summaries: number };
+}
+
+export async function syncLocalData(payload: {
+  annotations: Annotation[];
+  notes: Note[];
+  summaries: Summary[];
+}): Promise<SyncResponse> {
+  return fetchJson<SyncResponse>("/sync", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

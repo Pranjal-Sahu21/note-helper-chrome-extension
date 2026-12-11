@@ -17,6 +17,8 @@ import {
   User,
   Maximize2,
   Minimize2,
+  UploadCloud,
+  RefreshCw,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -25,6 +27,7 @@ import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
 import { Summary } from "../types/summary";
 import { extractDomain, formatDate, extractRoute } from "../lib/utils";
+import { syncLocalData } from "../lib/api";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import {
   Chart as ChartJS,
@@ -125,6 +128,8 @@ export default function App() {
   const [isFullScreenHeaderVisible, setIsFullScreenHeaderVisible] = useState<boolean>(true);
   const lastFullScreenScrollTopRef = useRef<number>(0);
   const [copiedFullScreen, setCopiedFullScreen] = useState<boolean>(false);
+  const [syncState, setSyncState] = useState<"idle" | "syncing" | "success" | "error">("idle");
+  const [syncLabel, setSyncLabel] = useState<string>("Sync");
   const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
   const [copiedRoute, setCopiedRoute] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
@@ -184,6 +189,30 @@ export default function App() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const handleSyncToBackend = async () => {
+    if (syncState === "syncing") return;
+    setSyncState("syncing");
+    setSyncLabel("Syncing...");
+    try {
+      const res = await syncLocalData({ annotations, notes, summaries });
+      const totalSynced =
+        res.synced.annotations + res.synced.notes + res.synced.summaries;
+      setSyncState("success");
+      setSyncLabel(totalSynced > 0 ? `Synced ${totalSynced}` : "Up to date");
+      setTimeout(() => {
+        setSyncState("idle");
+        setSyncLabel("Sync");
+      }, 3000);
+    } catch {
+      setSyncState("error");
+      setSyncLabel("Sync failed");
+      setTimeout(() => {
+        setSyncState("idle");
+        setSyncLabel("Sync");
+      }, 3000);
+    }
+  };
 
   const openFullScreenSummary = (summary: Summary) => {
     if (fullScreenCloseTimerRef.current !== null) {
@@ -970,6 +999,27 @@ export default function App() {
                 )}
               </div>
             )}
+            <button
+              onClick={handleSyncToBackend}
+              disabled={syncState === "syncing"}
+              title="Sync local highlights, notes, and summaries to PostgreSQL backend"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-xs transition-colors ${
+                syncState === "success"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                  : syncState === "error"
+                    ? "bg-red-50 text-red-700 border-red-300"
+                    : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:text-zinc-950 hover:bg-zinc-100"
+              }`}
+            >
+              {syncState === "syncing" ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : syncState === "success" ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <UploadCloud className="w-3.5 h-3.5" />
+              )}
+              <span>{syncLabel}</span>
+            </button>
             <button
               onClick={() => {
                 setSearchQuery("");
