@@ -28,6 +28,7 @@ import { Note } from "../types/note";
 import { Summary } from "../types/summary";
 import { extractDomain, formatDate, extractRoute } from "../lib/utils";
 import { syncLocalData } from "../lib/api";
+import { STORAGE_KEYS } from "../config/constants";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import {
   Chart as ChartJS,
@@ -188,6 +189,25 @@ export default function App() {
 
   useEffect(() => {
     loadData();
+
+    if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+      const watchedKeys = new Set<string>([
+        STORAGE_KEYS.ANNOTATIONS,
+        STORAGE_KEYS.NOTES,
+        STORAGE_KEYS.SUMMARIES,
+      ]);
+      const handleStorageChange = (
+        changes: Record<string, chrome.storage.StorageChange>,
+        areaName: string,
+      ) => {
+        if (areaName !== "local") return;
+        if (Object.keys(changes).some((key) => watchedKeys.has(key))) {
+          loadData();
+        }
+      };
+      chrome.storage.onChanged.addListener(handleStorageChange);
+      return () => chrome.storage.onChanged.removeListener(handleStorageChange);
+    }
   }, []);
 
   const handleSyncToBackend = async () => {
