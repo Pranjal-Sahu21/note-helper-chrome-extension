@@ -12,13 +12,16 @@ vi.mock("../src/db/prisma", () => ({
     annotation: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     summary: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       create: vi.fn(),
     },
   },
@@ -106,7 +109,7 @@ describe("PostgreSQL / Prisma Persistence", () => {
       createdAt: now,
       website: { url: "https://react.dev/learn", title: "Learn React" },
     });
-    (prisma.summary.findUnique as any).mockResolvedValue({
+    (prisma.summary.findFirst as any).mockResolvedValue({
       id: "sum_db_1",
       mode: "study",
       content: "# Mock Summary\n\nKey point.",
@@ -152,5 +155,74 @@ describe("PostgreSQL / Prisma Persistence", () => {
 
     const list = await annotationService.getAll("https://example.com/fallback");
     expect(list.some((a) => a.id === created.id)).toBe(true);
+  });
+
+  it("scopes Prisma queries and writes by clientId when provided", async () => {
+    (prisma.website.upsert as any).mockResolvedValue({
+      id: "site_1",
+      url: "https://react.dev/learn",
+      title: "Learn React",
+      domain: "react.dev",
+    });
+    (prisma.annotation.create as any).mockResolvedValue({
+      id: "ann_scoped_1",
+      selectedText: "Scoped text",
+      note: null,
+      color: "yellow",
+      anchor: { exactText: "Scoped text" },
+      createdAt: now,
+      updatedAt: now,
+      website: { url: "https://react.dev/learn", title: "Learn React" },
+    });
+    (prisma.annotation.findMany as any).mockResolvedValue([]);
+    (prisma.annotation.findFirst as any).mockResolvedValue(null);
+    (prisma.annotation.deleteMany as any).mockResolvedValue({ count: 0 });
+
+    await annotationService.create(
+      {
+        url: "https://react.dev/learn",
+        pageTitle: "Learn React",
+        selectedText: "Scoped text",
+        color: "yellow",
+        anchor: {
+          startContainerPath: "p",
+          endContainerPath: "p",
+          startOffset: 0,
+          endOffset: 11,
+          exactText: "Scoped text",
+        },
+      },
+      "client-uuid-1111",
+    );
+
+    expect(prisma.annotation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ clientId: "client-uuid-1111" }),
+      }),
+    );
+
+    await annotationService.getAll(undefined, "client-uuid-1111");
+    expect(prisma.annotation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { clientId: "client-uuid-1111" },
+      }),
+    );
+
+    const updated = await annotationService.update(
+      "ann_scoped_1",
+      { note: "Hijack" },
+      "other-client-2222",
+    );
+    expect(updated).toBeNull();
+    expect(prisma.annotation.update).not.toHaveBeenCalled();
+
+    const deleted = await annotationService.delete(
+      "ann_scoped_1",
+      "other-client-2222",
+    );
+    expect(deleted).toBe(false);
+    expect(prisma.annotation.deleteMany).toHaveBeenCalledWith({
+      where: { id: "ann_scoped_1", clientId: "other-client-2222" },
+    });
   });
 });

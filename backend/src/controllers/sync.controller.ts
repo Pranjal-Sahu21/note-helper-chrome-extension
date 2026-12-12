@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { syncService } from "../services/sync.service";
+import { extractClientId } from "../utils/client-id";
 
 export async function syncLocalData(
   req: Request,
@@ -7,7 +8,8 @@ export async function syncLocalData(
   next: NextFunction,
 ) {
   try {
-    const result = await syncService.syncAll(req.body);
+    const clientId = extractClientId(req);
+    const result = await syncService.syncAll(req.body, clientId);
     res.status(200).json(result);
   } catch (error) {
     next(error);

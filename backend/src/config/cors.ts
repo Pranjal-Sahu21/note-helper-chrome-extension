@@ -53,6 +53,6 @@ export const corsOptions: CorsOptions = {
     );
   },
   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization", "x-client-id"],
   maxAge: 86400,
 };

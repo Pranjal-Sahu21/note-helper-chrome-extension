@@ -155,5 +155,21 @@ describe("Extension Storage Abstraction Layer", () => {
       const all = await annotationStore.getAll();
       expect(all).toEqual([]);
     });
+
+    it("generates and persists a stable anonymous clientId", async () => {
+      const { getOrCreateClientId, resetCachedClientIdForTests } = await import(
+        "../src/storage/client-id"
+      );
+      resetCachedClientIdForTests();
+
+      const firstId = await getOrCreateClientId();
+      expect(typeof firstId).toBe("string");
+      expect(firstId.length).toBeGreaterThanOrEqual(8);
+
+      // Subsequent calls (even after clearing memory cache) return the same persisted ID
+      resetCachedClientIdForTests();
+      const secondId = await getOrCreateClientId();
+      expect(secondId).toBe(firstId);
+    });
   });
 });

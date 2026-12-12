@@ -26,6 +26,7 @@ model Website {
 model Annotation {
   id           String   @id @default(uuid())
   websiteId    String
+  clientId     String?
   selectedText String   @db.Text
   note         String?  @db.Text
   color        String   @default("yellow")
@@ -37,6 +38,7 @@ model Annotation {
   notes   Note[]
 
   @@index([websiteId])
+  @@index([clientId])
   @@index([createdAt])
 }
 
@@ -44,6 +46,7 @@ model Note {
   id           String   @id @default(uuid())
   websiteId    String
   annotationId String?
+  clientId     String?
   title        String?
   content      String   @db.Text
   createdAt    DateTime @default(now())
@@ -53,11 +56,13 @@ model Note {
   annotation Annotation? @relation(fields: [annotationId], references: [id], onDelete: SetNull)
 
   @@index([websiteId])
+  @@index([clientId])
 }
 
 model Summary {
   id        String   @id @default(uuid())
   websiteId String
+  clientId  String?
   content   String   @db.Text
   mode      String   @default("quick")
   createdAt DateTime @default(now())
@@ -68,6 +73,7 @@ model Summary {
   audioSummaries AudioSummary[]
 
   @@index([websiteId])
+  @@index([clientId])
 }
 
 model AudioSummary {

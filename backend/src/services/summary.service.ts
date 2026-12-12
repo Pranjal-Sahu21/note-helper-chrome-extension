@@ -5,6 +5,7 @@ import { isDatabaseEnabled, upsertWebsite } from "../db/website.repository";
 
 const inMemorySummaries: Array<{
   id: string;
+  clientId?: string;
   url: string;
   title?: string;
   mode: string;
@@ -30,7 +31,7 @@ function mapDbSummary(record: {
 }
 
 export class SummaryService {
-  async generateSummary(data: CreateSummaryDTO) {
+  async generateSummary(data: CreateSummaryDTO, clientId?: string) {
     const { url, title, textContent, mode = "quick" } = data;
 
     const summaryMarkdown = await summarizeContent(
@@ -44,6 +45,7 @@ export class SummaryService {
       const created = await prisma.summary.create({
         data: {
           websiteId: website.id,
+          clientId: clientId ?? null,
           mode,
           content: summaryMarkdown,
         },
@@ -54,6 +56,7 @@ export class SummaryService {
 
     const record = {
       id: `backend_sum_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      clientId,
       url,
       title,
       mode,
@@ -64,32 +67,43 @@ export class SummaryService {
     return record;
   }
 
-  async getAll(urlFilter?: string) {
+  async getAll(urlFilter?: string, clientId?: string) {
     if (isDatabaseEnabled()) {
       const records = await prisma.summary.findMany({
-        where: urlFilter ? { website: { url: urlFilter } } : undefined,
+        where: {
+          ...(clientId ? { clientId } : {}),
+          ...(urlFilter ? { website: { url: urlFilter } } : {}),
+        },
         include: { website: true },
         orderBy: { createdAt: "desc" },
       });
       return records.map(mapDbSummary);
     }
 
-    if (urlFilter) {
-      return inMemorySummaries.filter((item) => item.url === urlFilter);
-    }
-    return inMemorySummaries;
+    return inMemorySummaries.filter((item) => {
+      if (clientId && item.clientId !== clientId) return false;
+      if (urlFilter && item.url !== urlFilter) return false;
+      return true;
+    });
   }
 
-  async getById(id: string) {
+  async getById(id: string, clientId?: string) {
     if (isDatabaseEnabled()) {
-      const record = await prisma.summary.findUnique({
-        where: { id },
+      const record = await prisma.summary.findFirst({
+        where: {
+          id,
+          ...(clientId ? { clientId } : {}),
+        },
         include: { website: true },
       });
       return record ? mapDbSummary(record) : null;
     }
 
-    return inMemorySummaries.find((item) => item.id === id) || null;
+    return (
+      inMemorySummaries.find(
+        (item) => item.id === id && (!clientId || item.clientId === clientId),
+      ) || null
+    );
   }
 }
 

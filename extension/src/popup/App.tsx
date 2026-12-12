@@ -13,6 +13,7 @@ import {
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
 import { summaryStore } from "../storage/summary-store";
+import { getOrCreateClientId } from "../storage/client-id";
 import { Summary, SummaryMode } from "../types/summary";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
@@ -153,9 +154,13 @@ export default function App() {
               return;
             }
             try {
+              const clientId = await getOrCreateClientId();
               const res = await fetch("https://note-helper-chrome-extension.onrender.com/api/summaries", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-client-id": clientId,
+                },
                 body: JSON.stringify({
                   url: getCleanUrl(currentUrl),
                   title: response.title || currentTitle,

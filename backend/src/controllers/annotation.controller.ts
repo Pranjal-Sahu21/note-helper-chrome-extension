@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { annotationService } from "../services/annotation.service";
+import { extractClientId } from "../utils/client-id";
 
 export async function getAnnotations(
   req: Request,
@@ -8,7 +9,8 @@ export async function getAnnotations(
 ) {
   try {
     const urlFilter = req.query.url as string | undefined;
-    const annotations = await annotationService.getAll(urlFilter);
+    const clientId = extractClientId(req);
+    const annotations = await annotationService.getAll(urlFilter, clientId);
     res.status(200).json(annotations);
   } catch (error) {
     next(error);
@@ -21,7 +23,8 @@ export async function getAnnotationById(
   next: NextFunction,
 ) {
   try {
-    const annotation = await annotationService.getById(req.params.id);
+    const clientId = extractClientId(req);
+    const annotation = await annotationService.getById(req.params.id, clientId);
     if (!annotation) {
       res.status(404).json({ error: "Annotation not found" });
       return;
@@ -38,7 +41,8 @@ export async function createAnnotation(
   next: NextFunction,
 ) {
   try {
-    const newAnnotation = await annotationService.create(req.body);
+    const clientId = extractClientId(req);
+    const newAnnotation = await annotationService.create(req.body, clientId);
     res.status(201).json(newAnnotation);
   } catch (error) {
     next(error);
@@ -51,7 +55,8 @@ export async function updateAnnotation(
   next: NextFunction,
 ) {
   try {
-    const updated = await annotationService.update(req.params.id, req.body);
+    const clientId = extractClientId(req);
+    const updated = await annotationService.update(req.params.id, req.body, clientId);
     if (!updated) {
       res.status(404).json({ error: "Annotation not found" });
       return;
@@ -68,7 +73,8 @@ export async function deleteAnnotation(
   next: NextFunction,
 ) {
   try {
-    const deleted = await annotationService.delete(req.params.id);
+    const clientId = extractClientId(req);
+    const deleted = await annotationService.delete(req.params.id, clientId);
     if (!deleted) {
       res.status(404).json({ error: "Annotation not found" });
       return;

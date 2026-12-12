@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { summaryService } from "../services/summary.service";
+import { extractClientId } from "../utils/client-id";
 
 export async function generateSummary(
   req: Request,
@@ -7,7 +8,8 @@ export async function generateSummary(
   next: NextFunction,
 ) {
   try {
-    const result = await summaryService.generateSummary(req.body);
+    const clientId = extractClientId(req);
+    const result = await summaryService.generateSummary(req.body, clientId);
     res.status(201).json(result);
   } catch (error) {
     next(error);
@@ -21,7 +23,8 @@ export async function getSummaries(
 ) {
   try {
     const urlFilter = req.query.url as string | undefined;
-    const summaries = await summaryService.getAll(urlFilter);
+    const clientId = extractClientId(req);
+    const summaries = await summaryService.getAll(urlFilter, clientId);
     res.status(200).json(summaries);
   } catch (error) {
     next(error);
@@ -34,7 +37,8 @@ export async function getSummaryById(
   next: NextFunction,
 ) {
   try {
-    const result = await summaryService.getById(req.params.id);
+    const clientId = extractClientId(req);
+    const result = await summaryService.getById(req.params.id, clientId);
     if (!result) {
       res.status(404).json({ error: "Summary not found" });
       return;

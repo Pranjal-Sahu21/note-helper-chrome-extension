@@ -3,6 +3,7 @@ import { Note } from "../types/note";
 import { Summary, SummaryMode } from "../types/summary";
 import { AudioSummary } from "../types/audio";
 import { DEFAULT_API_URL } from "../config/constants";
+import { getOrCreateClientId } from "../storage/client-id";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
 
@@ -11,9 +12,11 @@ async function fetchJson<T>(
   options?: RequestInit,
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
+  const clientId = await getOrCreateClientId();
   const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
+      "x-client-id": clientId,
       ...(options?.headers || {}),
     },
     ...options,

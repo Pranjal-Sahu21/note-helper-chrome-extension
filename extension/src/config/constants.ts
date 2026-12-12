@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   NOTES: "pagegist_notes",
   SUMMARIES: "pagegist_summaries",
   SETTINGS: "pagegist_settings",
+  CLIENT_ID: "pagegist_client_id",
 } as const;
 
 export const DEFAULT_SETTINGS = {
