@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PageGist",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "AI powered personal knowledge layer for the web. Highlight, annotate, understand, and listen to anything online.",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["<all_urls>"],
