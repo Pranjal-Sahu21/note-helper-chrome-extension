@@ -1,16 +1,48 @@
-import React, { useState } from "react";
-import { DEFAULT_API_URL } from "../config/constants";
+import React, { useEffect, useState } from "react";
+import { DEFAULT_API_URL, DEFAULT_SETTINGS, STORAGE_KEYS } from "../config/constants";
+import { isValidApiBaseUrl } from "../lib/api";
+import { chromeStorage } from "../storage/chrome-storage";
+import { ThemeMode, UserSettings } from "../types/common";
 import { Save, Check } from "lucide-react";
 
 export default function App() {
   const [apiUrl, setApiUrl] = useState<string>(DEFAULT_API_URL);
-  const [theme, setTheme] = useState<string>("light");
+  const [theme, setTheme] = useState<ThemeMode>(DEFAULT_SETTINGS.theme);
   const [saved, setSaved] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    chromeStorage.get<Partial<UserSettings>>(STORAGE_KEYS.SETTINGS).then((stored) => {
+      if (!stored) return;
+      if (stored.apiUrl?.trim()) setApiUrl(stored.apiUrl.trim());
+      if (stored.theme) setTheme(stored.theme);
+    });
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setError(null);
+    const normalizedUrl = apiUrl.trim().replace(/\/+$/, "") || DEFAULT_API_URL;
+    if (!isValidApiBaseUrl(normalizedUrl)) {
+      setError("Enter a valid https:// URL (or http://localhost / http://127.0.0.1 for local dev).");
+      return;
+    }
+
+    try {
+      setApiUrl(normalizedUrl);
+      const existing =
+        (await chromeStorage.get<Partial<UserSettings>>(STORAGE_KEYS.SETTINGS)) || {};
+      await chromeStorage.set<UserSettings>(STORAGE_KEYS.SETTINGS, {
+        ...DEFAULT_SETTINGS,
+        ...existing,
+        apiUrl: normalizedUrl,
+        theme,
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save settings.");
+    }
   };
 
   return (
@@ -46,7 +78,7 @@ export default function App() {
             </label>
             <select
               value={theme}
-              onChange={(e) => setTheme(e.target.value)}
+              onChange={(e) => setTheme(e.target.value as ThemeMode)}
               className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-4 py-3 text-sm font-normal text-zinc-900 focus:outline-none focus:border-blue-500 transition-colors"
             >
               <option value="system">System Default</option>
@@ -56,7 +88,9 @@ export default function App() {
           </div>
 
           <div className="pt-6 border-t border-zinc-200 flex items-center justify-between">
-            {saved ? (
+            {error ? (
+              <span className="text-xs text-red-600 font-normal">{error}</span>
+            ) : saved ? (
               <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-normal">
                 <Check className="w-4 h-4" /> Settings Saved!
               </span>

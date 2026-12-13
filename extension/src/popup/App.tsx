@@ -13,7 +13,7 @@ import {
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
 import { summaryStore } from "../storage/summary-store";
-import { getOrCreateClientId } from "../storage/client-id";
+import { ApiError, generateSummary } from "../lib/api";
 import { Summary, SummaryMode } from "../types/summary";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
@@ -154,46 +154,38 @@ export default function App() {
               return;
             }
             try {
-              const clientId = await getOrCreateClientId();
-              const res = await fetch("https://note-helper-chrome-extension.onrender.com/api/summaries", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "x-client-id": clientId,
-                },
-                body: JSON.stringify({
-                  url: getCleanUrl(currentUrl),
-                  title: response.title || currentTitle,
-                  textContent: response.textContent,
-                  mode: selectedSummaryMode,
-                })
+              const data = await generateSummary({
+                url: getCleanUrl(currentUrl),
+                title: response.title || currentTitle,
+                textContent: response.textContent,
+                mode: selectedSummaryMode,
               });
-              if (res.ok) {
-                const data = await res.json();
-                const newSummary = await summaryStore.create({
-                  url: getCleanUrl(currentUrl),
-                  pageTitle: currentTitle,
-                  content: data.content,
-                  mode: selectedSummaryMode,
-                });
-                setSummaries((prev) => [newSummary, ...prev]);
-                setShowSummaryPanel(false);
+              const newSummary = await summaryStore.create({
+                url: getCleanUrl(currentUrl),
+                pageTitle: currentTitle,
+                content: data.content,
+                mode: selectedSummaryMode,
+              });
+              setSummaries((prev) => [newSummary, ...prev]);
+              setShowSummaryPanel(false);
+              setExtractionResult({
+                isSummary: true,
+                mode: selectedSummaryMode,
+                title: currentTitle || "Page Summary",
+                textContent: data.content,
+              });
+            } catch (err) {
+              if (err instanceof ApiError) {
                 setExtractionResult({
-                  isSummary: true,
-                  mode: selectedSummaryMode,
-                  title: currentTitle || "Page Summary",
-                  textContent: data.content,
+                  title: "Generation Failed",
+                  textContent: err.message || "Server returned an error.",
                 });
               } else {
-                let errorMsg = "Server returned an error.";
-                try {
-                  const errorData = await res.json();
-                  if (errorData?.message) errorMsg = errorData.message;
-                } catch (e) {}
-                setExtractionResult({ title: "Generation Failed", textContent: errorMsg });
+                setExtractionResult({
+                  title: "Failed",
+                  textContent: "Could not connect to the AI summary server. Please try again in a few seconds.",
+                });
               }
-            } catch (err) {
-              setExtractionResult({ title: "Failed", textContent: "Could not connect to the AI summary server. Please try again in a few seconds." });
             }
             setIsSummarizing(false);
           });

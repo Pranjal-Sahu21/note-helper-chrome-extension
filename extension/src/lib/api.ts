@@ -2,17 +2,74 @@ import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
 import { Summary, SummaryMode } from "../types/summary";
 import { AudioSummary } from "../types/audio";
-import { DEFAULT_API_URL } from "../config/constants";
+import { UserSettings } from "../types/common";
+import { DEFAULT_API_URL, STORAGE_KEYS } from "../config/constants";
+import { chromeStorage } from "../storage/chrome-storage";
 import { getOrCreateClientId } from "../storage/client-id";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
+export class ApiError extends Error {
+  public readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    Object.setPrototypeOf(this, ApiError.prototype);
+  }
+}
+
+export function isValidApiBaseUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === "https:") {
+      return true;
+    }
+    if (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeApiBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
+}
+
+/**
+ * Resolves the active backend API base URL in priority order:
+ * 1. User-configured `apiUrl` in extension settings (`chrome.storage.local`)
+ * 2. Build-time `VITE_API_URL` environment variable
+ * 3. `DEFAULT_API_URL`
+ */
+export async function getApiBaseUrl(): Promise<string> {
+  const settings = await chromeStorage.get<Partial<UserSettings>>(STORAGE_KEYS.SETTINGS);
+  const configured = settings?.apiUrl?.trim();
+  if (configured && isValidApiBaseUrl(configured)) {
+    return normalizeApiBaseUrl(configured);
+  }
+
+  const envUrl = import.meta.env.VITE_API_URL?.trim();
+  if (envUrl && isValidApiBaseUrl(envUrl)) {
+    return normalizeApiBaseUrl(envUrl);
+  }
+
+  return normalizeApiBaseUrl(DEFAULT_API_URL);
+}
 
 async function fetchJson<T>(
   endpoint: string,
   options?: RequestInit,
 ): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
-  const clientId = await getOrCreateClientId();
+  const [baseUrl, clientId] = await Promise.all([
+    getApiBaseUrl(),
+    getOrCreateClientId(),
+  ]);
+  const url = `${baseUrl}${endpoint}`;
   const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
@@ -24,9 +81,18 @@ async function fetchJson<T>(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(
-      `API Error (${response.status}): ${errorText || response.statusText}`,
-    );
+    let message = errorText || response.statusText || "Server returned an error.";
+    try {
+      const parsed = JSON.parse(errorText) as { message?: string; error?: string };
+      if (parsed?.message) {
+        message = parsed.message;
+      } else if (parsed?.error) {
+        message = parsed.error;
+      }
+    } catch {
+      // Keep raw errorText when response is not JSON
+    }
+    throw new ApiError(response.status, message);
   }
 
   return response.json() as Promise<T>;
@@ -63,13 +129,22 @@ export async function deleteAnnotation(
   });
 }
 
+export interface GenerateSummaryInput {
+  url: string;
+  title?: string;
+  textContent: string;
+  mode?: SummaryMode;
+}
+
 export async function generateSummary(
-  url: string,
-  mode: SummaryMode = "quick",
+  input: GenerateSummaryInput,
 ): Promise<Summary> {
   return fetchJson<Summary>("/summaries", {
     method: "POST",
-    body: JSON.stringify({ url, mode }),
+    body: JSON.stringify({
+      ...input,
+      mode: input.mode ?? "quick",
+    }),
   });
 }
 
