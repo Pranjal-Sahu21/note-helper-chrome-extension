@@ -1,6 +1,7 @@
 import Groq from 'groq-sdk';
 import { env } from '../../config/env';
 import { AppError } from '../../utils/app-error';
+import { logger } from '../../utils/logger';
 
 export type SummaryMode = 'quick' | 'detailed' | 'study' | 'simple';
 
@@ -9,7 +10,7 @@ const MAX_OUTPUT_TOKENS = 2048;
 export async function summarizeContent(title: string, content: string, mode: SummaryMode): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    console.warn("No GROQ_API_KEY found, returning mock data.");
+    logger.warn({ mode }, "No GROQ_API_KEY found, returning mock summary.");
     return `# ${title} (${mode} summary)\n\n*API Key missing. This is a mock response.* \n\nHere is where the summary would be.`;
   }
 
@@ -55,7 +56,7 @@ export async function summarizeContent(title: string, content: string, mode: Sum
 
     return chatCompletion.choices[0]?.message?.content || "";
   } catch (error: any) {
-    console.error('Groq API Error:', error);
+    logger.error({ err: error, mode }, 'Groq API Error');
 
     const isTimeout =
       error?.name === 'AbortError' ||

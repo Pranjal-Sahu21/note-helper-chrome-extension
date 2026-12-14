@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../utils/app-error";
+import { logger } from "../utils/logger";
 
 export function errorMiddleware(
   err: Error & { type?: string; status?: number },
@@ -33,7 +34,11 @@ export function errorMiddleware(
     return;
   }
 
-  console.error("Unhandled Error:", err);
+  const log = req.log || logger;
+  log.error(
+    { err, method: req.method, url: req.originalUrl },
+    "Unhandled request error",
+  );
   res.status(500).json({
     error: "Internal Server Error",
     message: err.message || "An unexpected error occurred",
