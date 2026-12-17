@@ -33,12 +33,15 @@ PageGist is a privacy-first Chrome/Chromium extension (Manifest V3) paired with 
   - **Simple** — Easy-to-understand explanation
 - **Knowledge Dashboard & Profile Analytics**:
   - **Profile Tab (Default)**: Displays 4 stat cards (*Total Sites*, *Highlights*, *Notes*, *AI Summaries*), 4 interactive **Chart.js** visualizations (*Items by Type*, *Activity by Site*, *7-Day Activity Over Time*, *Summary Modes Used* — clicking chart elements jumps straight to those filtered items), and a clickable **Sites Breakdown** table.
+  - **Real-Time Sync Across Tabs**: Listens to `chrome.storage.onChanged` so highlights, notes, and summaries created in any tab appear immediately in the open Dashboard.
+  - **One-Click Cloud Sync & Per-Browser Isolation**: Sync local highlights, notes, and summaries to PostgreSQL via the **Sync** button (`POST /api/sync`) with automatic deduplication. Each browser profile generates an anonymous persistent UUID (`pagegist_client_id`, sent via `x-client-id`) to scope its stored items.
   - **Per-Site & Per-Route Organization**: Sticky left site card showing the domain, total items, and all saved page titles, paired with per-route sections on the right (clickable route links, per-route item counts, and automatic hiding of root `/` headers).
   - **Downloadable & Copyable Markdown Exports**:
     - **Per-Site Export & Copy**: Download all items for a website as `<domain>-pagegist.md` or copy them straight to your clipboard from the sticky site card (scoped to the active tab).
     - **Per-Route Export & Copy**: Download or copy Markdown for a single route directly from its route header bar.
   - **Instant Search Dropdown**: Expandable header search bar that searches across text, notes, titles, URLs, highlight colors, summary modes, and `DD/MM/YYYY` dates from any tab without altering the current view—clicking a result jumps and highlights the exact card.
   - **Safety Confirmation Modal, Collapsible Views & Full-Screen Summary Reader**: Confirmation dialogs before deleting items or downloading Markdown exports, **Read Full Summary / Show Less** and **Show More / Show Less** toggles, plus a distraction-free **Full Screen** reader mode (with Copy, Download, Visit, and `Esc` exit) that automatically appears on very long summaries.
+- **Configurable Backend API URL**: Set a custom backend endpoint in the extension **Options** page (validated to `https://` or `http://localhost` / `http://127.0.0.1` for local development) with persistent storage in `chrome.storage.local`.
 
 ---
 
@@ -54,7 +57,7 @@ PageGist is a privacy-first Chrome/Chromium extension (Manifest V3) paired with 
 You can install PageGist for free on **Google Chrome**, **Brave**, **Microsoft Edge**, or any Chromium-based browser in under a minute—no coding or local server required:
 
 1. Go to the [**Releases** page](https://github.com/Pranjal-Sahu21/note-helper-chrome-extension/releases/latest).
-2. Under **Assets**, download **`pagegist-v0.1.1.zip`**.
+2. Under **Assets**, download **`pagegist-v0.1.4.zip`**.
 3. **Unzip** the downloaded `.zip` file into a folder on your computer (keep this folder—do not delete it after loading).
 4. Open your browser's extensions page:
    - **Chrome**: `chrome://extensions`
@@ -103,12 +106,14 @@ Chrome Extension (Manifest V3)
   ├── Markdown & Reader Mode (@mozilla/readability, react-markdown, remark-gfm)
   ├── Content Script (Selection, Multi-Node Highlighting, DOM Anchoring)
   ├── Background Service Worker (Tab & Messaging Coordination)
-  └── Local Persistence (chrome.storage.local)
+  └── Local Persistence & Identity (chrome.storage.local, anonymous clientId UUID)
         │
-        ▼ (HTTPS REST API — AI Summaries)
+        ▼ (HTTPS REST API — AI Summaries, Annotations & /api/sync)
 Node.js Express Backend
   ├── Layered Architecture (Routes -> Controllers -> Validators -> Services)
-  ├── Validation, Security & Logging (Zod, Helmet, Cors, Pino)
+  ├── Security & Reliability (Zod, Helmet, Restricted CORS, Rate Limiting, Timeouts)
+  ├── Structured Logging (Pino + pino-http with x-request-id correlation & redaction)
+  ├── Persistence (PostgreSQL + Prisma ORM with in-memory fallback)
   └── LLM Inference (Groq SDK — openai/gpt-oss-20b)
 ```
 
@@ -118,6 +123,7 @@ Node.js Express Backend
 
 ```text
 note-helper-chrome-extension/
+├── .github/workflows/ci.yml   # GitHub Actions CI (backend & extension build/test)
 ├── extension/                 # Chrome Extension (MV3 + React + Vite)
 │   ├── public/                # manifest.json & custom light-theme SVG/PNG icons
 │   ├── src/
@@ -125,27 +131,28 @@ note-helper-chrome-extension/
 │   │   ├── components/        # Reusable UI components (MarkdownRenderer)
 │   │   ├── config/            # API endpoint & storage key constants
 │   │   ├── content/           # Selection, highlighting, extraction, anchoring
-│   │   ├── dashboard/         # Knowledge Dashboard & Profile analytics
-│   │   ├── lib/               # Utilities (HTML-to-Markdown, DD/MM/YYYY dates)
+│   │   ├── dashboard/         # Knowledge Dashboard, Profile analytics & Sync UI
+│   │   ├── lib/               # Standardized API client, URL validation, utilities
 │   │   ├── messaging/         # Typed extension messaging
-│   │   ├── options/           # Extension settings page
+│   │   ├── options/           # Extension settings page (API URL & theme)
 │   │   ├── popup/             # Toolbar popup UI
-│   │   ├── storage/           # chrome.storage.local stores
+│   │   ├── storage/           # chrome.storage.local stores, StorageError, clientId
 │   │   ├── styles/            # Tailwind & DM Sans global styles
 │   │   └── types/             # TypeScript interfaces
-│   └── tests/                 # Vitest unit tests
+│   └── tests/                 # Vitest unit tests (anchoring, API, storage, selection)
 ├── backend/                   # Express + TypeScript REST API
-│   ├── prisma/                # Prisma schema (optional future PostgreSQL sync)
+│   ├── prisma/                # PostgreSQL Prisma schema (Website, Annotation, Note, Summary)
 │   ├── src/
-│   │   ├── ai/llm/            # Groq SDK integration
-│   │   ├── config/            # Zod environment validation
+│   │   ├── ai/llm/            # Groq SDK integration (timeouts & retries)
+│   │   ├── config/            # Zod env validation & restricted CORS policy
 │   │   ├── controllers/       # Request/response handlers
-│   │   ├── middleware/        # Error, 404, and request logging middlewares
-│   │   ├── routes/            # /api/health, /api/summaries, /api/annotations, /api/audio
-│   │   ├── services/          # Business logic
-│   │   ├── utils/             # URL normalization helpers
+│   │   ├── db/                # Prisma client & Website repository
+│   │   ├── middleware/        # Error, 404, rate-limit, timeout, Pino HTTP logger
+│   │   ├── routes/            # /api/health, /api/summaries, /api/annotations, /api/sync, /api/audio
+│   │   ├── services/          # Business logic (Prisma + in-memory fallback)
+│   │   ├── utils/             # AppError, clientId extractor, Pino logger, URL helpers
 │   │   └── validators/        # Zod request schemas
-│   └── tests/                 # Vitest + Supertest API tests
+│   └── tests/                 # Vitest + Supertest unit & HTTP integration tests
 ├── docs/                      # Architecture specs & development roadmap
 └── package.json               # Monorepo NPM Workspaces configuration
 ```
@@ -166,12 +173,18 @@ npm install
 ```
 
 ### 2. Configure Backend Environment
-Create `backend/.env` (see `backend/.env.example`) and add your [Groq API key](https://console.groq.com/keys):
+Create `backend/.env` (see `backend/.env.example`) and add your [Groq API key](https://console.groq.com/keys) (and optionally a PostgreSQL `DATABASE_URL`; if omitted, the backend uses its in-memory store):
 ```env
 NODE_ENV=development
 PORT=5000
 FRONTEND_URL=http://localhost:5173
 GROQ_API_KEY=gsk_your_groq_api_key_here
+DATABASE_URL=postgresql://user:password@host:5432/neondb?sslmode=require
+```
+
+If `DATABASE_URL` is configured, push the Prisma schema:
+```bash
+npx --workspace backend prisma db push
 ```
 
 ### 3. Run Locally
@@ -183,13 +196,13 @@ Build the Chrome Extension bundle:
 ```bash
 npm run build:extension
 ```
-Then load `extension/dist` in `chrome://extensions` via **Load unpacked**. *(If testing against your local backend, set `DEFAULT_API_URL` in `extension/src/config/constants.ts` and `extension/src/popup/App.tsx` to `http://localhost:5000`.)*
+Then load `extension/dist` in `chrome://extensions` via **Load unpacked**. *(To point the extension at your local backend, open the extension's **Options** page and set **Backend API URL** to `http://localhost:5000/api`.)*
 
 ---
 
 ## Testing & Verification
 
-Run all unit and API tests across both workspaces:
+Run all unit and integration tests across both workspaces (26 extension tests + 25 backend unit & HTTP integration tests):
 ```bash
 npm test
 ```
@@ -204,14 +217,17 @@ Run ESLint:
 npm run lint
 ```
 
+Every push and pull request to `main` also runs these build and test checks automatically via [GitHub Actions CI](.github/workflows/ci.yml).
+
 ---
 
 ## Roadmap
 
 - **Phases 1–8 (Completed)**: MV3 Foundation, Text Selection, Multi-Node Highlight Engine, Persistent DOM Anchors, Contextual & Standalone Notes, Knowledge Dashboard & Profile Analytics, Readability Content Extraction, and Groq AI Summaries.
+- **Database & Reliability Enhancements (Completed)**: PostgreSQL + Prisma persistence with `/api/sync`, anonymous per-browser `clientId` scoping, rate limiting, request timeouts, restricted CORS, structured Pino logging, standardized API config, and GitHub Actions CI.
 - **Phase 9 — Audio Summaries**: Text-to-speech playback controls in popup and in-page.
 - **Phase 10 — Semantic Search**: Vector embeddings & `pgvector` similarity search.
 - **Phase 11 — Ask My Notes**: Conversational Q&A (RAG) over saved annotations.
 - **Phase 12 — Study Mode**: AI-generated flashcards and interactive quizzes.
 - **Phase 13 — Podcast Mode**: Two-speaker conversational audio summaries.
-- **Phase 14 — Cloud Sync**: User accounts and cross-device synchronization.
+- **Phase 14 — Multi-Device Cloud Sync**: Optional authenticated user accounts for cross-device synchronization.
