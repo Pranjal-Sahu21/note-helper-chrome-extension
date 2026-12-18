@@ -19,6 +19,10 @@ import {
   Minimize2,
   UploadCloud,
   RefreshCw,
+  Volume2,
+  Pause,
+  Play,
+  Square,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
@@ -28,6 +32,7 @@ import { Note } from "../types/note";
 import { Summary } from "../types/summary";
 import { extractDomain, formatDate, extractRoute } from "../lib/utils";
 import { syncLocalData } from "../lib/api";
+import { SpeechPlayer, SpeechState } from "../lib/speech";
 import { STORAGE_KEYS } from "../config/constants";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import {
@@ -129,6 +134,10 @@ export default function App() {
   const [isFullScreenHeaderVisible, setIsFullScreenHeaderVisible] = useState<boolean>(true);
   const lastFullScreenScrollTopRef = useRef<number>(0);
   const [copiedFullScreen, setCopiedFullScreen] = useState<boolean>(false);
+  const speechPlayerRef = useRef<SpeechPlayer | null>(null);
+  const [playingSummaryId, setPlayingSummaryId] = useState<string | null>(null);
+  const [speechState, setSpeechState] = useState<SpeechState>("idle");
+  const [speechRate, setSpeechRate] = useState<number>(1);
   const [syncState, setSyncState] = useState<"idle" | "syncing" | "success" | "error">("idle");
   const [syncLabel, setSyncLabel] = useState<string>("Sync");
   const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
@@ -143,6 +152,57 @@ export default function App() {
     variant?: "danger" | "primary";
     onConfirm: () => void;
   } | null>(null);
+
+  useEffect(() => {
+    const player = new SpeechPlayer({
+      onStateChange: (next) => {
+        setSpeechState(next);
+        if (next === "idle") {
+          setPlayingSummaryId(null);
+        }
+      },
+    });
+    speechPlayerRef.current = player;
+    return () => {
+      player.stop();
+    };
+  }, []);
+
+  const SPEECH_RATES = [1, 1.25, 1.5, 2, 0.75];
+
+  const handleCycleSpeechRate = () => {
+    const idx = SPEECH_RATES.indexOf(speechRate);
+    const nextRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
+    setSpeechRate(nextRate);
+    speechPlayerRef.current?.setRate(nextRate);
+  };
+
+  const handleToggleSummarySpeech = (summary: Summary) => {
+    const player = speechPlayerRef.current;
+    if (!player) return;
+
+    if (playingSummaryId === summary.id) {
+      if (speechState === "playing") {
+        player.pause();
+        return;
+      }
+      if (speechState === "paused") {
+        player.resume();
+        return;
+      }
+    }
+
+    setPlayingSummaryId(summary.id);
+    const started = player.play(summary.content, speechRate);
+    if (!started) {
+      setPlayingSummaryId(null);
+    }
+  };
+
+  const handleStopSpeech = () => {
+    speechPlayerRef.current?.stop();
+    setPlayingSummaryId(null);
+  };
 
   const tabsContainerRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Record<TabType, HTMLButtonElement | null>>({
@@ -1967,6 +2027,47 @@ export default function App() {
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                onClick={() => handleToggleSummarySpeech(item)}
+                                className={`p-1.5 transition-colors rounded ${
+                                  playingSummaryId === item.id && speechState !== "idle"
+                                    ? "text-blue-600 bg-blue-50"
+                                    : "text-zinc-400 hover:text-blue-600"
+                                }`}
+                                title={
+                                  playingSummaryId === item.id && speechState === "playing"
+                                    ? "Pause audio"
+                                    : playingSummaryId === item.id && speechState === "paused"
+                                      ? "Resume audio"
+                                      : "Listen to summary"
+                                }
+                              >
+                                {playingSummaryId === item.id && speechState === "playing" ? (
+                                  <Pause className="w-4 h-4" />
+                                ) : playingSummaryId === item.id && speechState === "paused" ? (
+                                  <Play className="w-4 h-4" />
+                                ) : (
+                                  <Volume2 className="w-4 h-4" />
+                                )}
+                              </button>
+                              {playingSummaryId === item.id && speechState !== "idle" && (
+                                <>
+                                  <button
+                                    onClick={handleCycleSpeechRate}
+                                    className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-50 border border-blue-200 rounded text-blue-700 hover:bg-blue-100"
+                                    title="Change playback speed"
+                                  >
+                                    {speechRate}x
+                                  </button>
+                                  <button
+                                    onClick={handleStopSpeech}
+                                    className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
+                                    title="Stop audio"
+                                  >
+                                    <Square className="w-3.5 h-3.5 fill-current" />
+                                  </button>
+                                </>
+                              )}
                               {item.url && (
                                 <a
                                   href={item.url}
@@ -2081,6 +2182,58 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => handleToggleSummarySpeech(fullScreenSummary)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs border transition-colors ${
+                      playingSummaryId === fullScreenSummary.id && speechState !== "idle"
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : "text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border-zinc-200"
+                    }`}
+                    title={
+                      playingSummaryId === fullScreenSummary.id && speechState === "playing"
+                        ? "Pause audio"
+                        : playingSummaryId === fullScreenSummary.id && speechState === "paused"
+                          ? "Resume audio"
+                          : "Listen to summary"
+                    }
+                  >
+                    {playingSummaryId === fullScreenSummary.id && speechState === "playing" ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>Pause</span>
+                      </>
+                    ) : playingSummaryId === fullScreenSummary.id && speechState === "paused" ? (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Resume</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Listen</span>
+                      </>
+                    )}
+                  </button>
+
+                  {playingSummaryId === fullScreenSummary.id && speechState !== "idle" && (
+                    <>
+                      <button
+                        onClick={handleCycleSpeechRate}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100"
+                        title="Change playback speed"
+                      >
+                        {speechRate}x
+                      </button>
+                      <button
+                        onClick={handleStopSpeech}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-zinc-600 hover:text-red-600 bg-white hover:bg-zinc-50 border border-zinc-200"
+                        title="Stop audio"
+                      >
+                        <Square className="w-3 h-3 fill-current" />
+                      </button>
+                    </>
+                  )}
+
                   <button
                     onClick={() => handleCopyFullScreenSummary(fullScreenSummary)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200 transition-colors"

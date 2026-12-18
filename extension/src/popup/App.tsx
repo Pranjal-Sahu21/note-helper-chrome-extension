@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Sparkles,
   Volume2,
@@ -9,11 +9,15 @@ import {
   X,
   BookOpen,
   Loader2,
+  Play,
+  Pause,
+  Square,
 } from "lucide-react";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
 import { summaryStore } from "../storage/summary-store";
 import { ApiError, generateSummary } from "../lib/api";
+import { SpeechPlayer, SpeechState } from "../lib/speech";
 import { Summary, SummaryMode } from "../types/summary";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
@@ -60,6 +64,70 @@ export default function App() {
   // Extraction state
   const [extractionResult, setExtractionResult] = useState<any>(null);
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
+
+  // Audio summary playback state
+  const speechPlayerRef = useRef<SpeechPlayer | null>(null);
+  const [speechState, setSpeechState] = useState<SpeechState>("idle");
+  const [speechRate, setSpeechRate] = useState<number>(1);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const player = new SpeechPlayer({
+      onStateChange: (next) => setSpeechState(next),
+      onError: (msg) => setSpeechError(msg),
+    });
+    speechPlayerRef.current = player;
+    return () => {
+      player.stop();
+    };
+  }, []);
+
+  const SPEECH_RATES = [1, 1.25, 1.5, 2, 0.75];
+
+  const handleCycleRate = () => {
+    const idx = SPEECH_RATES.indexOf(speechRate);
+    const nextRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
+    setSpeechRate(nextRate);
+    speechPlayerRef.current?.setRate(nextRate);
+  };
+
+  const handleListen = () => {
+    setSpeechError(null);
+    const player = speechPlayerRef.current;
+    if (!player) return;
+
+    if (speechState === "playing") {
+      player.pause();
+      return;
+    }
+    if (speechState === "paused") {
+      player.resume();
+      return;
+    }
+
+    const summaryText =
+      (extractionResult?.isSummary && extractionResult?.textContent) ||
+      summaries[0]?.content;
+
+    if (summaryText) {
+      player.play(summaryText, speechRate);
+      return;
+    }
+
+    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const activeTab = tabs[0];
+        if (!activeTab?.id) return;
+        chrome.tabs.sendMessage(activeTab.id, { type: "EXTRACT_CONTENT" }, (response) => {
+          if (chrome.runtime.lastError || !response?.textContent) {
+            setSpeechError("Could not read page content. Generate a summary first.");
+            return;
+          }
+          player.play(response.textContent, speechRate);
+        });
+      });
+    }
+  };
 
   const getCleanUrl = (url: string) => {
     let clean = url.replace(/([#&?])wm_hl=([^&]+)(&?)/, (match, p1, id, p3) => {
@@ -373,12 +441,32 @@ export default function App() {
 
         <div className="grid grid-cols-2 gap-2">
           <button
-            disabled
-            className="flex items-center justify-center gap-1.5 bg-zinc-50 border border-zinc-200 text-zinc-400 rounded-md py-2 px-2.5 text-xs font-normal transition-all cursor-not-allowed"
-            title="Audio coming in Phase 9"
+            onClick={handleListen}
+            className={`flex items-center justify-center gap-1.5 border rounded-md py-2 px-2.5 text-xs font-normal transition-all ${
+              speechState !== "idle"
+                ? "bg-blue-50 text-blue-700 border-blue-200"
+                : "bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-700"
+            }`}
+            title={
+              summaries.length > 0 || extractionResult?.isSummary
+                ? "Listen to summary"
+                : "Listen to page content"
+            }
           >
-            <Volume2 className="w-3.5 h-3.5 text-zinc-400" />
-            <span>Listen</span>
+            {speechState === "playing" ? (
+              <Pause className="w-3.5 h-3.5 text-blue-600" />
+            ) : speechState === "paused" ? (
+              <Play className="w-3.5 h-3.5 text-blue-600" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 text-blue-600" />
+            )}
+            <span>
+              {speechState === "playing"
+                ? "Pause"
+                : speechState === "paused"
+                  ? "Resume"
+                  : "Listen"}
+            </span>
           </button>
           <button
             onClick={() => setIsCreatingNote(!isCreatingNote)}
@@ -393,6 +481,49 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      {(speechState !== "idle" || speechError) && (
+        <div className="bg-blue-50/70 border border-blue-200/80 rounded-md px-3 py-2 mb-4 flex items-center justify-between gap-2">
+          {speechError ? (
+            <span className="text-[11px] text-red-600 truncate">{speechError}</span>
+          ) : (
+            <div className="flex items-center gap-2 min-w-0">
+              <Volume2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="text-[11px] text-blue-900 font-medium truncate">
+                {speechState === "playing" ? "Playing audio..." : "Paused"}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {speechState !== "idle" && (
+              <>
+                <button
+                  onClick={handleCycleRate}
+                  className="px-1.5 py-0.5 text-[10px] font-medium bg-white border border-blue-200 rounded text-blue-700 hover:bg-blue-100"
+                  title="Change playback speed"
+                >
+                  {speechRate}x
+                </button>
+                <button
+                  onClick={() => speechPlayerRef.current?.stop()}
+                  className="p-1 text-zinc-500 hover:text-red-600 rounded hover:bg-white"
+                  title="Stop audio"
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                </button>
+              </>
+            )}
+            {speechError && (
+              <button
+                onClick={() => setSpeechError(null)}
+                className="p-0.5 text-zinc-400 hover:text-zinc-700"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Standalone Note Composer */}
       {isCreatingNote && (

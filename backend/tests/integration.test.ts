@@ -144,7 +144,7 @@ describe("Backend HTTP Integration Tests", () => {
     expect(getB.status).toBe(404);
   });
 
-  it("handles /api/sync and /api/audio endpoints", async () => {
+  it("handles /api/sync and /api/audio endpoints with x-client-id scoping", async () => {
     const syncRes = await request(app)
       .post("/api/sync")
       .set("x-client-id", clientA)
@@ -159,9 +159,43 @@ describe("Backend HTTP Integration Tests", () => {
       skipped: { annotations: 0, notes: 0, summaries: 0 },
     });
 
+    // Missing summary returns 404
+    const missingAudioRes = await request(app)
+      .post("/api/audio")
+      .set("x-client-id", clientA)
+      .send({ summaryId: "nonexistent_summary" });
+    expect(missingAudioRes.status).toBe(404);
+
+    // Create a summary for clientA and generate its audio metadata/script
+    const sumRes = await request(app)
+      .post("/api/summaries")
+      .set("x-client-id", clientA)
+      .send({
+        url: "https://example.com/audio-post",
+        title: "Audio Post",
+        textContent: "This is a sufficiently long article body for audio summary testing.",
+        mode: "quick",
+      });
+    expect(sumRes.status).toBe(201);
+
     const audioRes = await request(app)
       .post("/api/audio")
-      .send({ summaryId: "sum_1" });
-    expect(audioRes.status).toBe(501);
+      .set("x-client-id", clientA)
+      .send({ summaryId: sumRes.body.id });
+    expect(audioRes.status).toBe(201);
+    expect(audioRes.body.summaryId).toBe(sumRes.body.id);
+    expect(audioRes.body.speechText).toContain("Integration Summary");
+    expect(audioRes.body.duration).toBeGreaterThan(0);
+
+    const getAudioA = await request(app)
+      .get(`/api/audio/${audioRes.body.id}`)
+      .set("x-client-id", clientA);
+    expect(getAudioA.status).toBe(200);
+    expect(getAudioA.body.id).toBe(audioRes.body.id);
+
+    const getAudioB = await request(app)
+      .get(`/api/audio/${audioRes.body.id}`)
+      .set("x-client-id", clientB);
+    expect(getAudioB.status).toBe(404);
   });
 });

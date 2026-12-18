@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { audioService } from "../services/audio.service";
+import { extractClientId } from "../utils/client-id";
 
 export async function generateAudio(
   req: Request,
@@ -7,8 +8,13 @@ export async function generateAudio(
   next: NextFunction,
 ) {
   try {
-    const result = await audioService.generateAudio(req.body);
-    res.status(501).json(result);
+    const clientId = extractClientId(req);
+    const result = await audioService.generateAudio(req.body, clientId);
+    if (!result) {
+      res.status(404).json({ error: "Summary not found" });
+      return;
+    }
+    res.status(201).json(result);
   } catch (error) {
     next(error);
   }
@@ -20,8 +26,13 @@ export async function getAudioById(
   next: NextFunction,
 ) {
   try {
-    const result = await audioService.getById(req.params.id);
-    res.status(501).json(result);
+    const clientId = extractClientId(req);
+    const result = await audioService.getById(req.params.id, clientId);
+    if (!result) {
+      res.status(404).json({ error: "Audio summary not found" });
+      return;
+    }
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }

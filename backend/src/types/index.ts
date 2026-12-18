@@ -33,4 +33,6 @@ export interface CreateSummaryDTO {
 
 export interface CreateAudioDTO {
   summaryId: string;
+  duration?: number;
+  audioUrl?: string;
 }
