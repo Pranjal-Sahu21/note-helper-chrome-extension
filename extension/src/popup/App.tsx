@@ -16,8 +16,7 @@ import {
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
 import { summaryStore } from "../storage/summary-store";
-import { ApiError, generateSummary } from "../lib/api";
-import { SpeechPlayer, SpeechState } from "../lib/speech";
+import { ApiError, generateSummary, synthesizeAudioMp3 } from "../lib/api";
 import { Summary, SummaryMode } from "../types/summary";
 import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
@@ -65,20 +64,56 @@ export default function App() {
   const [extractionResult, setExtractionResult] = useState<any>(null);
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
 
-  // Audio summary playback state
-  const speechPlayerRef = useRef<SpeechPlayer | null>(null);
-  const [speechState, setSpeechState] = useState<SpeechState>("idle");
+  // Audio playback state (en-IN-NeerjaNeural MP3 via backend)
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const audioObjectUrlRef = useRef<string | null>(null);
+  const audioBlobCacheRef = useRef<Map<string, Blob>>(new Map());
+  const audioRequestTokenRef = useRef<number>(0);
+  const [speechState, setSpeechState] = useState<"idle" | "loading" | "playing" | "paused">("idle");
   const [speechRate, setSpeechRate] = useState<number>(1);
   const [speechError, setSpeechError] = useState<string | null>(null);
 
+  const revokeActiveAudioUrl = () => {
+    if (audioObjectUrlRef.current) {
+      URL.revokeObjectURL(audioObjectUrlRef.current);
+      audioObjectUrlRef.current = null;
+    }
+  };
+
   useEffect(() => {
-    const player = new SpeechPlayer({
-      onStateChange: (next) => setSpeechState(next),
-      onError: (msg) => setSpeechError(msg),
-    });
-    speechPlayerRef.current = player;
+    const audio = new Audio();
+    audioElRef.current = audio;
+
+    const handlePlay = () => setSpeechState("playing");
+    const handlePause = () => {
+      if (!audio.ended && audioObjectUrlRef.current) {
+        setSpeechState("paused");
+      }
+    };
+    const handleEnded = () => {
+      setSpeechState("idle");
+      revokeActiveAudioUrl();
+    };
+    const handleError = () => {
+      setSpeechState("idle");
+      revokeActiveAudioUrl();
+      setSpeechError("Could not play audio. Please try again.");
+    };
+
+    audio.addEventListener("play", handlePlay);
+    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
+
     return () => {
-      player.stop();
+      audioRequestTokenRef.current += 1;
+      audio.pause();
+      audio.src = "";
+      revokeActiveAudioUrl();
+      audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
     };
   }, []);
 
@@ -88,20 +123,82 @@ export default function App() {
     const idx = SPEECH_RATES.indexOf(speechRate);
     const nextRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
     setSpeechRate(nextRate);
-    speechPlayerRef.current?.setRate(nextRate);
+    if (audioElRef.current) {
+      audioElRef.current.playbackRate = nextRate;
+    }
+  };
+
+  const handleStopAudio = () => {
+    audioRequestTokenRef.current += 1;
+    const audio = audioElRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    revokeActiveAudioUrl();
+    setSpeechState("idle");
+  };
+
+  const playNeerjaMp3 = async (text: string) => {
+    const audio = audioElRef.current;
+    if (!audio) return;
+
+    const trimmed = text.trim().slice(0, 30000);
+    if (!trimmed) {
+      setSpeechError("No readable text found on this page.");
+      return;
+    }
+
+    const token = ++audioRequestTokenRef.current;
+    audio.pause();
+    revokeActiveAudioUrl();
+    setSpeechError(null);
+    setSpeechState("loading");
+
+    try {
+      const cacheKey = `${trimmed.length}:${trimmed.slice(0, 80)}`;
+      let mp3Blob = audioBlobCacheRef.current.get(cacheKey);
+      if (!mp3Blob) {
+        mp3Blob = await synthesizeAudioMp3(trimmed);
+        audioBlobCacheRef.current.set(cacheKey, mp3Blob);
+      }
+      if (token !== audioRequestTokenRef.current) return;
+
+      const objectUrl = URL.createObjectURL(mp3Blob);
+      audioObjectUrlRef.current = objectUrl;
+      audio.src = objectUrl;
+      audio.playbackRate = speechRate;
+      await audio.play();
+    } catch (err) {
+      if (token !== audioRequestTokenRef.current) return;
+      setSpeechState("idle");
+      setSpeechError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not reach audio server. Please try again.",
+      );
+    }
   };
 
   const handleListen = () => {
     setSpeechError(null);
-    const player = speechPlayerRef.current;
-    if (!player) return;
+    const audio = audioElRef.current;
+    if (!audio) return;
+
+    if (speechState === "loading") return;
 
     if (speechState === "playing") {
-      player.pause();
+      audio.pause();
+      setSpeechState("paused");
       return;
     }
     if (speechState === "paused") {
-      player.resume();
+      audio.playbackRate = speechRate;
+      void audio.play().catch(() => {
+        setSpeechState("idle");
+        revokeActiveAudioUrl();
+      });
       return;
     }
 
@@ -110,7 +207,7 @@ export default function App() {
       summaries[0]?.content;
 
     if (summaryText) {
-      player.play(summaryText, speechRate);
+      void playNeerjaMp3(summaryText);
       return;
     }
 
@@ -123,7 +220,7 @@ export default function App() {
             setSpeechError("Could not read page content. Generate a summary first.");
             return;
           }
-          player.play(response.textContent, speechRate);
+          void playNeerjaMp3(response.textContent);
         });
       });
     }
@@ -453,7 +550,9 @@ export default function App() {
                 : "Listen to page content"
             }
           >
-            {speechState === "playing" ? (
+            {speechState === "loading" ? (
+              <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+            ) : speechState === "playing" ? (
               <Pause className="w-3.5 h-3.5 text-blue-600" />
             ) : speechState === "paused" ? (
               <Play className="w-3.5 h-3.5 text-blue-600" />
@@ -461,11 +560,13 @@ export default function App() {
               <Volume2 className="w-3.5 h-3.5 text-blue-600" />
             )}
             <span>
-              {speechState === "playing"
-                ? "Pause"
-                : speechState === "paused"
-                  ? "Resume"
-                  : "Listen"}
+              {speechState === "loading"
+                ? "Loading..."
+                : speechState === "playing"
+                  ? "Pause"
+                  : speechState === "paused"
+                    ? "Resume"
+                    : "Listen"}
             </span>
           </button>
           <button
@@ -488,9 +589,17 @@ export default function App() {
             <span className="text-[11px] text-red-600 truncate">{speechError}</span>
           ) : (
             <div className="flex items-center gap-2 min-w-0">
-              <Volume2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              {speechState === "loading" ? (
+                <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              )}
               <span className="text-[11px] text-blue-900 font-medium truncate">
-                {speechState === "playing" ? "Playing audio..." : "Paused"}
+                {speechState === "loading"
+                  ? "Generating audio..."
+                  : speechState === "playing"
+                    ? "Playing audio..."
+                    : "Paused"}
               </span>
             </div>
           )}
@@ -505,7 +614,7 @@ export default function App() {
                   {speechRate}x
                 </button>
                 <button
-                  onClick={() => speechPlayerRef.current?.stop()}
+                  onClick={handleStopAudio}
                   className="p-1 text-zinc-500 hover:text-red-600 rounded hover:bg-white"
                   title="Stop audio"
                 >

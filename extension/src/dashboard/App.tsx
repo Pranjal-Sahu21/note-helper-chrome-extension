@@ -23,7 +23,11 @@ import {
   Pause,
   Play,
   Square,
+  SkipBack,
+  SkipForward,
+  Loader2,
 } from "lucide-react";
+import JSZip from "jszip";
 import { annotationStore } from "../storage/annotation-store";
 import { noteStore } from "../storage/note-store";
 import { summaryStore } from "../storage/summary-store";
@@ -31,8 +35,7 @@ import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
 import { Summary } from "../types/summary";
 import { extractDomain, formatDate, extractRoute } from "../lib/utils";
-import { syncLocalData } from "../lib/api";
-import { SpeechPlayer, SpeechState } from "../lib/speech";
+import { syncLocalData, synthesizeAudioMp3 } from "../lib/api";
 import { STORAGE_KEYS } from "../config/constants";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import {
@@ -134,10 +137,32 @@ export default function App() {
   const [isFullScreenHeaderVisible, setIsFullScreenHeaderVisible] = useState<boolean>(true);
   const lastFullScreenScrollTopRef = useRef<number>(0);
   const [copiedFullScreen, setCopiedFullScreen] = useState<boolean>(false);
-  const speechPlayerRef = useRef<SpeechPlayer | null>(null);
+  const [downloadingSummaryId, setDownloadingSummaryId] = useState<string | null>(null);
+  const [exportProgress, setExportProgress] = useState<{
+    label: string;
+    step: string;
+    completed: number;
+    total: number;
+    status: "running" | "done";
+  } | null>(null);
+  const exportDoneTimerRef = useRef<number | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const audioBlobCacheRef = useRef<Map<string, Blob>>(new Map());
+  const audioObjectUrlRef = useRef<string | null>(null);
+  const audioRequestTokenRef = useRef<number>(0);
   const [playingSummaryId, setPlayingSummaryId] = useState<string | null>(null);
-  const [speechState, setSpeechState] = useState<SpeechState>("idle");
+  const [speechState, setSpeechState] = useState<"idle" | "loading" | "playing" | "paused">("idle");
   const [speechRate, setSpeechRate] = useState<number>(1);
+  const [audioProgress, setAudioProgress] = useState<{ current: number; duration: number }>({
+    current: 0,
+    duration: 0,
+  });
+  const [renderedAudioSummary, setRenderedAudioSummary] = useState<Summary | null>(null);
+  const [isAudioBarVisible, setIsAudioBarVisible] = useState<boolean>(false);
+  const audioBarCloseTimerRef = useRef<number | null>(null);
+  const autoExpandedSummaryIdRef = useRef<string | null>(null);
+  const closeFullScreenSummaryRef = useRef<() => void>(() => {});
+  const isAudioPlayingForFullScreenRef = useRef<boolean>(false);
   const [syncState, setSyncState] = useState<"idle" | "syncing" | "success" | "error">("idle");
   const [syncLabel, setSyncLabel] = useState<string>("Sync");
   const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
@@ -153,18 +178,78 @@ export default function App() {
     onConfirm: () => void;
   } | null>(null);
 
+  const revokeActiveAudioUrl = () => {
+    if (audioObjectUrlRef.current) {
+      URL.revokeObjectURL(audioObjectUrlRef.current);
+      audioObjectUrlRef.current = null;
+    }
+  };
+
+  const getSummaryAudioBlob = async (summary: Summary): Promise<Blob> => {
+    const cached = audioBlobCacheRef.current.get(summary.id);
+    if (cached) return cached;
+    const blob = await synthesizeAudioMp3(summary.content);
+    audioBlobCacheRef.current.set(summary.id, blob);
+    return blob;
+  };
+
+  const finishAudioSession = () => {
+    setSpeechState("idle");
+    setPlayingSummaryId(null);
+    setAudioProgress({ current: 0, duration: 0 });
+    revokeActiveAudioUrl();
+    if (autoExpandedSummaryIdRef.current !== null) {
+      autoExpandedSummaryIdRef.current = null;
+      closeFullScreenSummaryRef.current();
+    }
+  };
+
   useEffect(() => {
-    const player = new SpeechPlayer({
-      onStateChange: (next) => {
-        setSpeechState(next);
-        if (next === "idle") {
-          setPlayingSummaryId(null);
-        }
-      },
-    });
-    speechPlayerRef.current = player;
+    const audio = new Audio();
+    audioElRef.current = audio;
+
+    const handleTimeUpdate = () => {
+      setAudioProgress({
+        current: audio.currentTime || 0,
+        duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+      });
+    };
+    const handleLoadedMetadata = () => {
+      setAudioProgress({
+        current: audio.currentTime || 0,
+        duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+      });
+    };
+    const handlePlay = () => setSpeechState("playing");
+    const handlePause = () => {
+      if (!audio.ended && audioObjectUrlRef.current) {
+        setSpeechState("paused");
+      }
+    };
+    const handleEnded = () => {
+      finishAudioSession();
+    };
+    const handleError = () => {
+      finishAudioSession();
+    };
+
+    audio.addEventListener("timeupdate", handleTimeUpdate);
+    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
+    audio.addEventListener("play", handlePlay);
+    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
+
     return () => {
-      player.stop();
+      audio.pause();
+      audio.src = "";
+      revokeActiveAudioUrl();
+      audio.removeEventListener("timeupdate", handleTimeUpdate);
+      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
     };
   }, []);
 
@@ -174,35 +259,113 @@ export default function App() {
     const idx = SPEECH_RATES.indexOf(speechRate);
     const nextRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
     setSpeechRate(nextRate);
-    speechPlayerRef.current?.setRate(nextRate);
+    if (audioElRef.current) {
+      audioElRef.current.playbackRate = nextRate;
+    }
   };
 
-  const handleToggleSummarySpeech = (summary: Summary) => {
-    const player = speechPlayerRef.current;
-    if (!player) return;
+  const formatAudioTime = (seconds: number): string => {
+    if (!Number.isFinite(seconds) || seconds <= 0) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const handleToggleSummarySpeech = async (summary: Summary) => {
+    const audio = audioElRef.current;
+    if (!audio) return;
 
     if (playingSummaryId === summary.id) {
       if (speechState === "playing") {
-        player.pause();
+        audio.pause();
+        setSpeechState("paused");
         return;
       }
       if (speechState === "paused") {
-        player.resume();
+        audio.playbackRate = speechRate;
+        await audio.play().catch(() => finishAudioSession());
+        return;
+      }
+      if (speechState === "loading") {
         return;
       }
     }
 
+    const token = ++audioRequestTokenRef.current;
+    audio.pause();
+    revokeActiveAudioUrl();
     setPlayingSummaryId(summary.id);
-    const started = player.play(summary.content, speechRate);
-    if (!started) {
-      setPlayingSummaryId(null);
+    setSpeechState("loading");
+    setAudioProgress({ current: 0, duration: 0 });
+
+    if (fullScreenSummary?.id !== summary.id) {
+      autoExpandedSummaryIdRef.current = summary.id;
+      openFullScreenSummary(summary);
+    }
+
+    try {
+      const mp3Blob = await getSummaryAudioBlob(summary);
+      if (token !== audioRequestTokenRef.current) return;
+
+      const objectUrl = URL.createObjectURL(mp3Blob);
+      audioObjectUrlRef.current = objectUrl;
+      audio.src = objectUrl;
+      audio.playbackRate = speechRate;
+      await audio.play();
+    } catch (err) {
+      if (token !== audioRequestTokenRef.current) return;
+      console.error("[PageGist] Failed to play en-IN-NeerjaNeural audio:", err);
+      finishAudioSession();
     }
   };
 
-  const handleStopSpeech = () => {
-    speechPlayerRef.current?.stop();
-    setPlayingSummaryId(null);
+  const handleSeekAudio = (seconds: number) => {
+    const audio = audioElRef.current;
+    if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const clamped = Math.max(0, Math.min(seconds, audio.duration));
+    audio.currentTime = clamped;
+    setAudioProgress({ current: clamped, duration: audio.duration });
   };
+
+  const handleStopSpeech = () => {
+    audioRequestTokenRef.current += 1;
+    const audio = audioElRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    finishAudioSession();
+  };
+
+  const activeAudioSummary = playingSummaryId
+    ? summaries.find((s) => s.id === playingSummaryId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (activeAudioSummary && speechState !== "idle") {
+      if (audioBarCloseTimerRef.current !== null) {
+        window.clearTimeout(audioBarCloseTimerRef.current);
+        audioBarCloseTimerRef.current = null;
+      }
+      setRenderedAudioSummary(activeAudioSummary);
+      const raf = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setIsAudioBarVisible(true);
+        });
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+
+    setIsAudioBarVisible(false);
+    if (audioBarCloseTimerRef.current !== null) {
+      window.clearTimeout(audioBarCloseTimerRef.current);
+    }
+    audioBarCloseTimerRef.current = window.setTimeout(() => {
+      setRenderedAudioSummary(null);
+      audioBarCloseTimerRef.current = null;
+    }, 320);
+  }, [activeAudioSummary, speechState]);
 
   const tabsContainerRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Record<TabType, HTMLButtonElement | null>>({
@@ -341,6 +504,13 @@ export default function App() {
     }, 320);
   };
 
+  closeFullScreenSummaryRef.current = closeFullScreenSummary;
+  isAudioPlayingForFullScreenRef.current = Boolean(
+    fullScreenSummary &&
+      playingSummaryId === fullScreenSummary.id &&
+      speechState !== "idle",
+  );
+
   useEffect(() => {
     if (!fullScreenSummary) return;
     const prevBodyOverflow = document.body.style.overflow;
@@ -355,7 +525,7 @@ export default function App() {
     document.documentElement.style.overflow = "hidden";
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !isAudioPlayingForFullScreenRef.current) {
         closeFullScreenSummary();
       }
     };
@@ -424,34 +594,83 @@ export default function App() {
     }
   };
 
-  const executeDownloadFullScreenSummary = (summary: Summary) => {
+  const finishExportProgress = (label: string, total: number) => {
+    setExportProgress({
+      label,
+      step: "Download started!",
+      completed: total,
+      total,
+      status: "done",
+    });
+    if (exportDoneTimerRef.current !== null) {
+      window.clearTimeout(exportDoneTimerRef.current);
+    }
+    exportDoneTimerRef.current = window.setTimeout(() => {
+      setExportProgress(null);
+      exportDoneTimerRef.current = null;
+    }, 2400);
+  };
+
+  const executeDownloadFullScreenSummary = async (summary: Summary) => {
+    if (downloadingSummaryId) return;
+    if (exportDoneTimerRef.current !== null) {
+      window.clearTimeout(exportDoneTimerRef.current);
+      exportDoneTimerRef.current = null;
+    }
+
     const title = summary.pageTitle ? `# ${summary.pageTitle}\n\n` : "";
     const meta = `Mode: ${summary.mode.toUpperCase()} | URL: ${summary.url}\n\n`;
-    const blob = new Blob([`${title}${meta}${summary.content}`], {
-      type: "text/markdown;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const markdownContent = `${title}${meta}${summary.content}`;
+    const label = summary.pageTitle || extractDomain(summary.url) || "Summary";
     const safeName = (summary.pageTitle || extractDomain(summary.url) || "summary")
       .toLowerCase()
       .replace(/[^a-z0-9.-]+/g, "-")
       .replace(/^-|-$/g, "");
-    a.href = url;
-    a.download = `${safeName}-summary.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+
+    setDownloadingSummaryId(summary.id);
+    setExportProgress({
+      label,
+      step: "Generating audio 1 of 1...",
+      completed: 0,
+      total: 2,
+      status: "running",
+    });
+    try {
+      const zip = new JSZip();
+      zip.file(`${safeName}-summary.md`, markdownContent);
+
+      try {
+        const mp3Blob = await getSummaryAudioBlob(summary);
+        zip.file(`${safeName}-summary.mp3`, mp3Blob);
+      } catch (err) {
+        console.warn("[PageGist] Failed to synthesize MP3, exporting Markdown only in zip:", err);
+      }
+
+      setExportProgress({
+        label,
+        step: "Packing .zip archive...",
+        completed: 1,
+        total: 2,
+        status: "running",
+      });
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      triggerBlobDownload(zipBlob, `${safeName}-summary.zip`);
+      finishExportProgress(label, 2);
+    } finally {
+      setDownloadingSummaryId((current) => (current === summary.id ? null : current));
+    }
   };
 
   const handleDownloadFullScreenSummary = (summary: Summary) => {
     const label = summary.pageTitle || extractDomain(summary.url) || "this summary";
     setConfirmDialog({
-      title: "Export Summary as Markdown",
-      message: `Download the Markdown summary for "${label}"?`,
-      confirmLabel: "Download",
+      title: "Export Summary (.zip)",
+      message: `Download a .zip containing both the Markdown summary (.md) and audio narration (.mp3) for "${label}"?`,
+      confirmLabel: "Download .zip",
       variant: "primary",
-      onConfirm: () => executeDownloadFullScreenSummary(summary),
+      onConfirm: () => {
+        void executeDownloadFullScreenSummary(summary);
+      },
     });
   };
 
@@ -498,27 +717,103 @@ export default function App() {
     return lines.join("\n").trim() + "\n";
   };
 
-  const executeDownloadSiteMarkdown = (group: WebsiteGroup) => {
-    const md = buildSiteMarkdown(group);
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  const buildSummaryAudioFilename = (summary: Summary, index: number): string => {
+    const raw = (summary.pageTitle || summary.mode || "summary")
+      .toLowerCase()
+      .replace(/[^a-z0-9.-]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60);
+    return `audio/${String(index + 1).padStart(2, "0")}-${raw || "summary"}.mp3`;
+  };
+
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const safeDomain = group.domain.replace(/[^a-zA-Z0-9.-]/g, "_");
     a.href = url;
-    a.download = `${safeDomain}-pagegist.md`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 
+  const executeDownloadSiteMarkdown = async (group: WebsiteGroup) => {
+    if (downloadingSummaryId) return;
+    if (exportDoneTimerRef.current !== null) {
+      window.clearTimeout(exportDoneTimerRef.current);
+      exportDoneTimerRef.current = null;
+    }
+
+    const md = buildSiteMarkdown(group);
+    const safeDomain = group.domain.replace(/[^a-zA-Z0-9.-]/g, "_");
+
+    if (group.summaries.length === 0) {
+      triggerBlobDownload(
+        new Blob([md], { type: "text/markdown;charset=utf-8" }),
+        `${safeDomain}-pagegist.md`,
+      );
+      return;
+    }
+
+    const totalSteps = group.summaries.length + 1;
+    setDownloadingSummaryId(`site:${group.domain}`);
+    setExportProgress({
+      label: group.domain,
+      step: `Generating audio 1 of ${group.summaries.length}...`,
+      completed: 0,
+      total: totalSteps,
+      status: "running",
+    });
+    try {
+      const zip = new JSZip();
+      zip.file(`${safeDomain}-pagegist.md`, md);
+
+      for (let i = 0; i < group.summaries.length; i++) {
+        const s = group.summaries[i];
+        setExportProgress({
+          label: group.domain,
+          step: `Generating audio ${i + 1} of ${group.summaries.length}...`,
+          completed: i,
+          total: totalSteps,
+          status: "running",
+        });
+        try {
+          const mp3Blob = await getSummaryAudioBlob(s);
+          zip.file(buildSummaryAudioFilename(s, i), mp3Blob);
+        } catch (err) {
+          console.warn(`[PageGist] Failed to synthesize MP3 for summary ${s.id}:`, err);
+        }
+      }
+
+      setExportProgress({
+        label: group.domain,
+        step: "Packing .zip archive...",
+        completed: group.summaries.length,
+        total: totalSteps,
+        status: "running",
+      });
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      triggerBlobDownload(zipBlob, `${safeDomain}-pagegist.zip`);
+      finishExportProgress(group.domain, totalSteps);
+    } finally {
+      setDownloadingSummaryId((current) =>
+        current === `site:${group.domain}` ? null : current,
+      );
+    }
+  };
+
   const handleDownloadSiteMarkdown = (group: WebsiteGroup) => {
+    const hasSummaries = group.summaries.length > 0;
     setConfirmDialog({
-      title: "Export Site as Markdown",
-      message: `Download the Markdown export for ${group.domain}?`,
-      confirmLabel: "Download",
+      title: hasSummaries ? "Export Site (.zip)" : "Export Site as Markdown",
+      message: hasSummaries
+        ? `Download a .zip containing ${group.domain}-pagegist.md and ${group.summaries.length} separate MP3 audio ${group.summaries.length === 1 ? "summary" : "summaries"}?`
+        : `Download the Markdown export for ${group.domain}?`,
+      confirmLabel: hasSummaries ? "Download .zip" : "Download",
       variant: "primary",
-      onConfirm: () => executeDownloadSiteMarkdown(group),
+      onConfirm: () => {
+        void executeDownloadSiteMarkdown(group);
+      },
     });
   };
 
@@ -582,22 +877,73 @@ export default function App() {
     return lines.join("\n").trim() + "\n";
   };
 
-  const executeDownloadRouteMarkdown = (
+  const executeDownloadRouteMarkdown = async (
     domain: string,
     route: string,
     items: { annotations: Annotation[]; notes: Note[]; summaries: Summary[] },
   ) => {
+    if (downloadingSummaryId) return;
+    if (exportDoneTimerRef.current !== null) {
+      window.clearTimeout(exportDoneTimerRef.current);
+      exportDoneTimerRef.current = null;
+    }
+
     const md = buildRouteMarkdown(domain, route, items);
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
     const safeName = `${domain}${route}`.replace(/[^a-zA-Z0-9.-]/g, "_");
-    a.href = url;
-    a.download = `${safeName}-pagegist.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+
+    if (items.summaries.length === 0) {
+      triggerBlobDownload(
+        new Blob([md], { type: "text/markdown;charset=utf-8" }),
+        `${safeName}-pagegist.md`,
+      );
+      return;
+    }
+
+    const key = `route:${domain}${route}`;
+    const label = `${domain}${route}`;
+    const totalSteps = items.summaries.length + 1;
+    setDownloadingSummaryId(key);
+    setExportProgress({
+      label,
+      step: `Generating audio 1 of ${items.summaries.length}...`,
+      completed: 0,
+      total: totalSteps,
+      status: "running",
+    });
+    try {
+      const zip = new JSZip();
+      zip.file(`${safeName}-pagegist.md`, md);
+
+      for (let i = 0; i < items.summaries.length; i++) {
+        const s = items.summaries[i];
+        setExportProgress({
+          label,
+          step: `Generating audio ${i + 1} of ${items.summaries.length}...`,
+          completed: i,
+          total: totalSteps,
+          status: "running",
+        });
+        try {
+          const mp3Blob = await getSummaryAudioBlob(s);
+          zip.file(buildSummaryAudioFilename(s, i), mp3Blob);
+        } catch (err) {
+          console.warn(`[PageGist] Failed to synthesize MP3 for summary ${s.id}:`, err);
+        }
+      }
+
+      setExportProgress({
+        label,
+        step: "Packing .zip archive...",
+        completed: items.summaries.length,
+        total: totalSteps,
+        status: "running",
+      });
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      triggerBlobDownload(zipBlob, `${safeName}-pagegist.zip`);
+      finishExportProgress(label, totalSteps);
+    } finally {
+      setDownloadingSummaryId((current) => (current === key ? null : current));
+    }
   };
 
   const handleDownloadRouteMarkdown = (
@@ -605,12 +951,17 @@ export default function App() {
     route: string,
     items: { annotations: Annotation[]; notes: Note[]; summaries: Summary[] },
   ) => {
+    const hasSummaries = items.summaries.length > 0;
     setConfirmDialog({
-      title: "Export Route as Markdown",
-      message: `Download the Markdown export for ${domain}${route}?`,
-      confirmLabel: "Download",
+      title: hasSummaries ? "Export Route (.zip)" : "Export Route as Markdown",
+      message: hasSummaries
+        ? `Download a .zip containing the Markdown export and ${items.summaries.length} separate MP3 audio ${items.summaries.length === 1 ? "summary" : "summaries"} for ${domain}${route}?`
+        : `Download the Markdown export for ${domain}${route}?`,
+      confirmLabel: hasSummaries ? "Download .zip" : "Download",
       variant: "primary",
-      onConfirm: () => executeDownloadRouteMarkdown(domain, route, items),
+      onConfirm: () => {
+        void executeDownloadRouteMarkdown(domain, route, items);
+      },
     });
   };
 
@@ -1587,10 +1938,23 @@ export default function App() {
                     <div className="pt-3 mt-3 border-t border-zinc-200/80 flex items-center justify-center gap-3">
                       <button
                         onClick={() => handleDownloadSiteMarkdown(group)}
-                        title="Export as Markdown"
-                        className="p-2 rounded-lg text-zinc-500 hover:text-blue-700 hover:bg-blue-50/80 border border-transparent hover:border-blue-200 transition-colors"
+                        disabled={downloadingSummaryId !== null}
+                        title={
+                          downloadingSummaryId === `site:${group.domain}`
+                            ? "Preparing .zip export..."
+                            : downloadingSummaryId !== null
+                              ? "Another export is already in progress"
+                              : group.summaries.length > 0
+                                ? "Export site (.md + .mp3s as .zip)"
+                                : "Export as Markdown"
+                        }
+                        className="p-2 rounded-lg text-zinc-500 hover:text-blue-700 hover:bg-blue-50/80 border border-transparent hover:border-blue-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
-                        <Download className="w-4 h-4" />
+                        {downloadingSummaryId === `site:${group.domain}` ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                        ) : (
+                          <Download className="w-4 h-4" />
+                        )}
                       </button>
 
                       <button
@@ -1748,10 +2112,21 @@ export default function App() {
                                     },
                                   )
                                 }
-                                title="Export route as Markdown"
-                                className="p-1.5 rounded-md text-zinc-500 hover:text-blue-700 hover:bg-blue-100/70 transition-colors"
+                                disabled={downloadingSummaryId !== null}
+                                title={
+                                  downloadingSummaryId === `route:${group.domain}${rg.route}`
+                                    ? "Preparing .zip export..."
+                                    : downloadingSummaryId !== null
+                                      ? "Another export is already in progress"
+                                      : "Export route"
+                                }
+                                className="p-1.5 rounded-md text-zinc-500 hover:text-blue-700 hover:bg-blue-100/70 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                               >
-                                <Download className="w-3.5 h-3.5" />
+                                {downloadingSummaryId === `route:${group.domain}${rg.route}` ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                                ) : (
+                                  <Download className="w-3.5 h-3.5" />
+                                )}
                               </button>
                               <button
                                 onClick={() =>
@@ -2254,11 +2629,21 @@ export default function App() {
 
                   <button
                     onClick={() => handleDownloadFullScreenSummary(fullScreenSummary)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200 transition-colors"
-                    title="Download summary as Markdown"
+                    disabled={downloadingSummaryId === fullScreenSummary.id}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200 disabled:opacity-60 transition-colors"
+                    title="Download summary (.md) and audio (.mp3) as .zip"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download</span>
+                    {downloadingSummaryId === fullScreenSummary.id ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                        <span>Bundling...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </>
+                    )}
                   </button>
 
                   {fullScreenSummary.url && (
@@ -2276,8 +2661,17 @@ export default function App() {
 
                   <button
                     onClick={closeFullScreenSummary}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-white bg-zinc-900 hover:bg-zinc-800 transition-colors"
-                    title="Exit full screen (Esc)"
+                    disabled={
+                      playingSummaryId === fullScreenSummary.id &&
+                      speechState !== "idle"
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-white bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    title={
+                      playingSummaryId === fullScreenSummary.id &&
+                      speechState !== "idle"
+                        ? "Stop audio playback to exit full screen"
+                        : "Exit full screen (Esc)"
+                    }
                   >
                     <Minimize2 className="w-3.5 h-3.5" />
                     <span>Exit Full Screen</span>
@@ -2300,7 +2694,7 @@ export default function App() {
                 }
                 lastFullScreenScrollTopRef.current = currentScrollTop;
               }}
-              className={`h-full overflow-y-auto px-6 pt-24 pb-10 transition-opacity duration-150 ${
+              className={`h-full overflow-y-auto px-6 pt-24 pb-28 transition-opacity duration-150 ${
                 isFullScreenVisible ? "opacity-100 delay-75" : "opacity-0"
               }`}
             >
@@ -2352,6 +2746,153 @@ export default function App() {
                 {confirmDialog.confirmLabel}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Audio Summary Player Bar (en-IN-NeerjaNeural MP3, smooth slide-in / slide-out) */}
+      {renderedAudioSummary && (
+        <div
+          className={`fixed bottom-5 left-1/2 z-[120] w-[min(94vw,600px)] bg-white/95 backdrop-blur-md border border-zinc-200 shadow-lg rounded-2xl px-4 py-3 flex items-center gap-3 will-change-transform transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isAudioBarVisible
+              ? "-translate-x-1/2 translate-y-0 opacity-100 pointer-events-auto"
+              : "-translate-x-1/2 translate-y-[calc(100%+24px)] opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
+            {speechState === "loading" ? (
+              <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-blue-600" />
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <p className="text-xs font-medium text-zinc-900 truncate">
+                {renderedAudioSummary.pageTitle || extractDomain(renderedAudioSummary.url) || "Audio Summary"}
+              </p>
+              <span className="text-[10px] text-zinc-500 shrink-0 tabular-nums">
+                {speechState === "loading"
+                  ? "Generating audio..."
+                  : `${formatAudioTime(audioProgress.current)} / ${formatAudioTime(audioProgress.duration)}`}
+              </span>
+            </div>
+
+            <input
+              type="range"
+              min={0}
+              max={audioProgress.duration > 0 ? audioProgress.duration : 1}
+              step={0.1}
+              value={Math.min(audioProgress.current, audioProgress.duration || 1)}
+              disabled={audioProgress.duration <= 0 || speechState === "loading"}
+              onChange={(e) => handleSeekAudio(parseFloat(e.target.value))}
+              className="w-full h-1.5 accent-blue-600 cursor-pointer disabled:opacity-40"
+              aria-label="Audio playback progress"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => handleSeekAudio(audioProgress.current - 10)}
+              disabled={audioProgress.duration <= 0 || speechState === "loading"}
+              className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 disabled:opacity-30 transition-colors"
+              title="Back 10 seconds"
+            >
+              <SkipBack className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => void handleToggleSummarySpeech(renderedAudioSummary)}
+              disabled={speechState === "loading"}
+              className="p-2 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white transition-colors shadow-sm"
+              title={speechState === "playing" ? "Pause" : "Resume"}
+            >
+              {speechState === "loading" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : speechState === "playing" ? (
+                <Pause className="w-3.5 h-3.5" />
+              ) : (
+                <Play className="w-3.5 h-3.5 ml-0.5" />
+              )}
+            </button>
+
+            <button
+              onClick={() => handleSeekAudio(audioProgress.current + 10)}
+              disabled={audioProgress.duration <= 0 || speechState === "loading"}
+              className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 disabled:opacity-30 transition-colors"
+              title="Forward 10 seconds"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={handleCycleSpeechRate}
+              className="px-2 py-1 ml-0.5 text-[11px] font-medium bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg text-zinc-700 transition-colors"
+              title="Change playback speed"
+            >
+              {speechRate}x
+            </button>
+
+            <button
+              onClick={handleStopSpeech}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+              title="Stop & close player"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+            </button>
+          </div>
+        </div>
+      )}
+      {/* Export Progress Toast */}
+      {exportProgress && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-5 z-[130] w-[min(92vw,320px)] bg-white/95 backdrop-blur-md border border-zinc-200 shadow-lg rounded-xl p-3.5 space-y-2 transition-all duration-300"
+        >
+          <div className="flex items-start gap-2.5">
+            {exportProgress.status === "done" ? (
+              <div className="w-6 h-6 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5">
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              </div>
+            ) : (
+              <div className="w-6 h-6 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0 mt-0.5">
+                <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-zinc-900 truncate">
+                {exportProgress.status === "done"
+                  ? `Exported ${exportProgress.label}`
+                  : `Bundling ${exportProgress.label}`}
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                {exportProgress.step}
+              </p>
+            </div>
+          </div>
+          <div className="w-full h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ease-out ${
+                exportProgress.status === "done" ? "bg-emerald-500" : "bg-blue-600"
+              }`}
+              style={{
+                width: `${
+                  exportProgress.total > 0
+                    ? Math.max(
+                        12,
+                        Math.min(
+                          100,
+                          Math.round(
+                            (exportProgress.completed / exportProgress.total) * 100,
+                          ),
+                        ),
+                      )
+                    : 100
+                }%`,
+              }}
+            />
           </div>
         </div>
       )}

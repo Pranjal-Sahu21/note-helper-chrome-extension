@@ -2,6 +2,7 @@ import { CreateSummaryDTO } from "../types";
 import { summarizeContent, SummaryMode } from "../ai/llm/groq";
 import { prisma } from "../db/prisma";
 import { isDatabaseEnabled, upsertWebsite } from "../db/website.repository";
+import { logger } from "../utils/logger";
 
 const inMemorySummaries: Array<{
   id: string;
@@ -41,17 +42,29 @@ export class SummaryService {
     );
 
     if (isDatabaseEnabled()) {
-      const website = await upsertWebsite(url, title);
-      const created = await prisma.summary.create({
-        data: {
-          websiteId: website.id,
-          clientId: clientId ?? null,
-          mode,
-          content: summaryMarkdown,
-        },
-        include: { website: true },
-      });
-      return mapDbSummary(created);
+      try {
+        const website = await upsertWebsite(url, title);
+        const created = await prisma.summary.create({
+          data: {
+            websiteId: website.id,
+            clientId: clientId ?? null,
+            mode,
+            content: summaryMarkdown,
+          },
+          include: { website: true },
+        });
+        return mapDbSummary(created);
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === "P1001" || code === "P1002") {
+          logger.warn(
+            { err, url, code },
+            "Database unreachable during summary save; falling back to in-memory record",
+          );
+        } else {
+          throw err;
+        }
+      }
     }
 
     const record = {

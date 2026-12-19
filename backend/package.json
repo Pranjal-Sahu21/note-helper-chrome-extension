@@ -1,6 +1,6 @@
 {
   "name": "@pagegist/backend",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "private": true,
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
@@ -20,6 +20,7 @@
     "express": "^4.18.3",
     "groq-sdk": "^1.6.0",
     "helmet": "^7.1.0",
+    "msedge-tts": "^2.1.1",
     "pino": "^8.19.0",
     "pino-http": "^9.0.0",
     "typescript": "^5.3.3",

@@ -31,6 +31,11 @@ PageGist is a privacy-first Chrome/Chromium extension (Manifest V3) paired with 
   - **Detailed** — Comprehensive breakdown with headings and bullet points
   - **Study** — Core concepts, definitions, and key facts for learning
   - **Simple** — Easy-to-understand explanation
+- **Audio Summaries (Phase 9 — `en-IN-NeerjaNeural`)**:
+  - **Popup & Dashboard MP3 Playback**: Listen to any AI summary (or the current page article from the Popup) in a single natural neural voice (`en-IN-NeerjaNeural`) via Microsoft Edge Neural TTS (`POST /api/audio/synthesize`), with cached playback, **Play / Pause / Resume / Stop**, **`-10s` / `+10s` skip**, **seek scrubber**, and **speed controls** (`0.75x`–`2x`).
+  - **Auto-Maximize Reading View & Floating Controls**: Clicking play on a summary in the Dashboard smoothly maximizes it into the full-screen reader and slides up a floating audio player bar; stopping playback smoothly slides it out and minimizes the view back to the card.
+  - **Clean Speech Sanitization**: Automatically strips Markdown tables (`|`, `---`), horizontal rules, arrows, HTML tags, and emojis while adding natural sentence pauses for headings, bullets, and quotes.
+  - **Bundled `.zip` Exports (`.md` + `.mp3`)**: Downloading a **single summary**, a **route** (with summaries), or a **whole website** (with summaries) creates a `.zip` containing the Markdown export plus separate `.mp3` audio files, with a live top-right **Export Progress Toast** and duplicate-click protection.
 - **Knowledge Dashboard & Profile Analytics**:
   - **Profile Tab (Default)**: Displays 4 stat cards (*Total Sites*, *Highlights*, *Notes*, *AI Summaries*), 4 interactive **Chart.js** visualizations (*Items by Type*, *Activity by Site*, *7-Day Activity Over Time*, *Summary Modes Used* — clicking chart elements jumps straight to those filtered items), and a clickable **Sites Breakdown** table.
   - **Real-Time Sync Across Tabs**: Listens to `chrome.storage.onChanged` so highlights, notes, and summaries created in any tab appear immediately in the open Dashboard.
@@ -57,7 +62,7 @@ PageGist is a privacy-first Chrome/Chromium extension (Manifest V3) paired with 
 You can install PageGist for free on **Google Chrome**, **Brave**, **Microsoft Edge**, or any Chromium-based browser in under a minute—no coding or local server required:
 
 1. Go to the [**Releases** page](https://github.com/Pranjal-Sahu21/note-helper-chrome-extension/releases/latest).
-2. Under **Assets**, download **`pagegist-v0.1.4.zip`**.
+2. Under **Assets**, download **`pagegist-v0.2.1.zip`**.
 3. **Unzip** the downloaded `.zip` file into a folder on your computer (keep this folder—do not delete it after loading).
 4. Open your browser's extensions page:
    - **Chrome**: `chrome://extensions`
@@ -114,6 +119,7 @@ Node.js Express Backend
   ├── Security & Reliability (Zod, Helmet, Restricted CORS, Rate Limiting, Timeouts)
   ├── Structured Logging (Pino + pino-http with x-request-id correlation & redaction)
   ├── Persistence (PostgreSQL + Prisma ORM with in-memory fallback)
+  ├── Audio Synthesis (msedge-tts — en-IN-NeerjaNeural MP3 via POST /api/audio/synthesize)
   └── LLM Inference (Groq SDK — openai/gpt-oss-20b)
 ```
 
@@ -202,7 +208,7 @@ Then load `extension/dist` in `chrome://extensions` via **Load unpacked**. *(To 
 
 ## Testing & Verification
 
-Run all unit and integration tests across both workspaces (26 extension tests + 25 backend unit & HTTP integration tests):
+Run all unit and integration tests across both workspaces (31 extension tests + 25 backend unit & HTTP integration tests):
 ```bash
 npm test
 ```
@@ -223,9 +229,8 @@ Every push and pull request to `main` also runs these build and test checks auto
 
 ## Roadmap
 
-- **Phases 1–8 (Completed)**: MV3 Foundation, Text Selection, Multi-Node Highlight Engine, Persistent DOM Anchors, Contextual & Standalone Notes, Knowledge Dashboard & Profile Analytics, Readability Content Extraction, and Groq AI Summaries.
-- **Database & Reliability Enhancements (Completed)**: PostgreSQL + Prisma persistence with `/api/sync`, anonymous per-browser `clientId` scoping, rate limiting, request timeouts, restricted CORS, structured Pino logging, standardized API config, and GitHub Actions CI.
-- **Phase 9 — Audio Summaries**: Text-to-speech playback controls in popup and in-page.
+- **Phases 1–9 (Completed)**: MV3 Foundation, Text Selection, Multi-Node Highlight Engine, Persistent DOM Anchors, Contextual & Standalone Notes, Knowledge Dashboard & Profile Analytics, Readability Content Extraction, Groq AI Summaries, and Neural Audio Summaries (`en-IN-NeerjaNeural` MP3 playback + `.zip` exports).
+- **Database & Reliability Enhancements (Completed)**: PostgreSQL + Prisma persistence with `/api/sync`, anonymous per-browser `clientId` scoping, rate limiting, request timeouts, restricted CORS, structured Pino logging, standardized API config, transient DB fallback (`P1001`/`P1002`), and GitHub Actions CI.
 - **Phase 10 — Semantic Search**: Vector embeddings & `pgvector` similarity search.
 - **Phase 11 — Ask My Notes**: Conversational Q&A (RAG) over saved annotations.
 - **Phase 12 — Study Mode**: AI-generated flashcards and interactive quizzes.

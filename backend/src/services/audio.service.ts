@@ -1,7 +1,11 @@
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { CreateAudioDTO } from "../types";
 import { prisma } from "../db/prisma";
 import { isDatabaseEnabled } from "../db/website.repository";
 import { summaryService } from "./summary.service";
+import { AppError } from "../utils/app-error";
+
+export const DEFAULT_TTS_VOICE = "en-IN-NeerjaNeural";
 
 const inMemoryAudioSummaries: Array<{
   id: string;
@@ -13,21 +17,84 @@ const inMemoryAudioSummaries: Array<{
   createdAt: number;
 }> = [];
 
+function ensureTerminalPunctuation(line: string): string {
+  const trimmed = line.trim();
+  if (!trimmed) return "";
+  if (/[.!?…:;]$/.test(trimmed)) return trimmed;
+  return `${trimmed}.`;
+}
+
 /**
- * Strips Markdown syntax so TTS engines read clean natural prose.
+ * Converts Markdown into clean spoken prose with natural terminal punctuation
+ * for headings, list items, table rows, and blockquotes — stripping noisy
+ * symbols (|, ---, ===, HTML tags, emojis) so neural TTS never reads them aloud.
  */
 export function markdownToSpeechText(markdown: string): string {
   return markdown
+    .replace(/\r\n/g, "\n")
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/<br\s*\/?>/gi, ". ")
+    .replace(/<[^>]+>/g, " ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/^\s*[-*+]\s+/gm, "")
-    .replace(/^\s*\d+\.\s+/gm, "")
-    .replace(/^>\s+/gm, "")
     .replace(/(\*\*|__|\*|_|~~)/g, "")
-    .replace(/^[-*_]{3,}\s*$/gm, "")
+    .split("\n")
+    .map((raw) => {
+      let line = raw.trim();
+      if (!line) return "";
+
+      // Drop pure horizontal rules & ASCII divider lines (---, ===, ***, ___, ~~~)
+      if (/^[-*_~=+|:\s]{3,}$/.test(line)) return "";
+
+      // Drop Markdown table alignment/separator rows (| --- | :---: |)
+      if (/^\|?[\s:-]+(?:\|[\s:-]+)+\|?$/.test(line)) return "";
+
+      const isHeading = /^#{1,6}\s+/.test(line);
+      const isListItem = /^\s*(?:[-*+•▪▸►]|\d+[.)])\s+/.test(line);
+      const isQuote = /^>\s+/.test(line);
+      const isTableRow = line.includes("|");
+
+      line = line
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/^\s*(?:[-*+•▪▸►]|\d+[.)])\s+/, "")
+        .replace(/^>\s+/, "");
+
+      if (isTableRow) {
+        line = line
+          .replace(/^\|+|\|+$/g, "")
+          .split("|")
+          .map((cell) => cell.trim())
+          .filter(Boolean)
+          .join(", ");
+      }
+
+      line = line
+        // Replace arrows / dividers with natural pauses or spaces
+        .replace(/--+|\u2014|\u2013/g, ", ")
+        .replace(/=>|->|→|⇒/g, " to ")
+        .replace(/\|/g, ", ")
+        .replace(/[~^*_`#\\]/g, "")
+        // Strip common decorative emojis & pictographs
+        .replace(/\p{Extended_Pictographic}/gu, " ")
+        // Strip bullet / middot glyphs
+        .replace(/[•·▪▸►✓✔✖✕❌⚠ℹ]/g, " ")
+        // Clean up repeated punctuation
+        .replace(/\s*,\s*,+/g, ", ")
+        .replace(/\s+([.,!?;:])/g, "$1")
+        .replace(/([.,!?;:])\s*\./g, "$1")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!line || !/[a-zA-Z0-9]/.test(line)) return "";
+      return isHeading || isListItem || isQuote || isTableRow
+        ? ensureTerminalPunctuation(line)
+        : line;
+    })
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s*,\s*\./g, ".")
+    .replace(/\.{2,}/g, ".")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -35,11 +102,62 @@ export function markdownToSpeechText(markdown: string): string {
 export function estimateSpeechDurationSeconds(text: string): number {
   const words = text.split(/\s+/).filter(Boolean).length;
   if (words === 0) return 0;
-  // Average ~150 words per minute (2.5 words/sec)
   return Math.max(1, Math.round(words / 2.5));
 }
 
 export class AudioService {
+  /**
+   * Synthesizes natural neural speech MP3 bytes using Microsoft Edge Neural TTS
+   * (free, no API key required).
+   */
+  async synthesizeMp3(markdownOrText: string): Promise<Buffer> {
+    const speechText = markdownToSpeechText(markdownOrText);
+    if (!speechText) {
+      throw new AppError(400, "Bad Request", "No readable text provided for audio synthesis");
+    }
+
+    const tts = new MsEdgeTTS({
+      connectionTimeoutMs: 10000,
+      synthesisTimeoutMs: 45000,
+    });
+
+    try {
+      await tts.setMetadata(
+        DEFAULT_TTS_VOICE,
+        OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+      );
+      const { audioStream } = tts.toStream(speechText);
+
+      const chunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        audioStream.on("data", (chunk: Buffer | Uint8Array) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        audioStream.on("end", () => resolve());
+        audioStream.on("error", (err: Error) => reject(err));
+      });
+
+      const audioBuffer = Buffer.concat(chunks);
+      if (audioBuffer.length === 0) {
+        throw new AppError(502, "Bad Gateway", "TTS provider returned empty audio");
+      }
+      return audioBuffer;
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        502,
+        "Bad Gateway",
+        "Failed to synthesize audio summary. Please try again.",
+      );
+    } finally {
+      try {
+        tts.close();
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }
+
   async generateAudio(data: CreateAudioDTO, clientId?: string) {
     const summary = await summaryService.getById(data.summaryId, clientId);
     if (!summary) {

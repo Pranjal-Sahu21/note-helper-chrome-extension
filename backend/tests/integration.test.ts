@@ -9,6 +9,24 @@ vi.mock("../src/ai/llm/groq", () => ({
     .mockResolvedValue("# Integration Summary\n\n- Key takeaway"),
 }));
 
+vi.mock("msedge-tts", () => ({
+  OUTPUT_FORMAT: {
+    AUDIO_24KHZ_48KBITRATE_MONO_MP3: "audio-24khz-48kbitrate-mono-mp3",
+  },
+  MsEdgeTTS: class {
+    setMetadata = vi.fn().mockResolvedValue(undefined);
+    toStream = vi.fn().mockReturnValue({
+      audioStream: {
+        on(event: string, cb: (arg?: unknown) => void) {
+          if (event === "data") cb(Buffer.from("FAKE_MP3_BYTES"));
+          if (event === "end") cb();
+        },
+      },
+    });
+    close = vi.fn();
+  },
+}));
+
 describe("Backend HTTP Integration Tests", () => {
   const clientA = "client-alpha-1111";
   const clientB = "client-beta-2222";
@@ -197,5 +215,20 @@ describe("Backend HTTP Integration Tests", () => {
       .get(`/api/audio/${audioRes.body.id}`)
       .set("x-client-id", clientB);
     expect(getAudioB.status).toBe(404);
+
+    // Synthesize MP3 audio directly from Markdown content (en-IN-NeerjaNeural)
+    const synthRes = await request(app)
+      .post("/api/audio/synthesize")
+      .set("x-client-id", clientA)
+      .send({ content: "# Test Heading\n\nHello world." });
+    expect(synthRes.status).toBe(200);
+    expect(synthRes.headers["content-type"]).toContain("audio/mpeg");
+    expect(synthRes.body.length).toBeGreaterThan(0);
+
+    // Reject empty content
+    const badContentRes = await request(app)
+      .post("/api/audio/synthesize")
+      .send({ content: "" });
+    expect(badContentRes.status).toBe(400);
   });
 });

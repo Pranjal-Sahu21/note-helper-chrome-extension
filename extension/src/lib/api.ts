@@ -155,6 +155,40 @@ export async function generateAudio(summaryId: string): Promise<AudioSummary> {
   });
 }
 
+/**
+ * Requests a synthesized `en-IN-NeerjaNeural` MP3 audio file for the given
+ * summary Markdown content from the backend (`POST /api/audio/synthesize`).
+ */
+export async function synthesizeAudioMp3(content: string): Promise<Blob> {
+  const [baseUrl, clientId] = await Promise.all([
+    getApiBaseUrl(),
+    getOrCreateClientId(),
+  ]);
+  const response = await fetch(`${baseUrl}/audio/synthesize`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-client-id": clientId,
+    },
+    body: JSON.stringify({ content }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    let message = errorText || response.statusText || "Failed to generate MP3 audio.";
+    try {
+      const parsed = JSON.parse(errorText) as { message?: string; error?: string };
+      if (parsed?.message) message = parsed.message;
+      else if (parsed?.error) message = parsed.error;
+    } catch {
+      // Keep raw errorText
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  return response.blob();
+}
+
 export interface SyncResponse {
   synced: { annotations: number; notes: number; summaries: number };
   skipped: { annotations: number; notes: number; summaries: number };

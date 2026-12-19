@@ -20,6 +20,23 @@ export async function generateAudio(
   }
 }
 
+export async function synthesizeAudio(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { content } = req.body as { content: string };
+    const mp3Buffer = await audioService.synthesizeMp3(content);
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Content-Length", String(mp3Buffer.length));
+    res.setHeader("Content-Disposition", 'attachment; filename="summary.mp3"');
+    res.status(200).send(mp3Buffer);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getAudioById(
   req: Request,
   res: Response,
