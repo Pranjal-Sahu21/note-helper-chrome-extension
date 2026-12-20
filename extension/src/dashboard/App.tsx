@@ -38,6 +38,7 @@ import { extractDomain, formatDate, extractRoute } from "../lib/utils";
 import { syncLocalData, synthesizeAudioMp3 } from "../lib/api";
 import { STORAGE_KEYS } from "../config/constants";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
+import { SpeedSelector } from "../components/SpeedSelector";
 import {
   Chart as ChartJS,
   ArcElement,
@@ -253,11 +254,7 @@ export default function App() {
     };
   }, []);
 
-  const SPEECH_RATES = [1, 1.25, 1.5, 2, 0.75];
-
-  const handleCycleSpeechRate = () => {
-    const idx = SPEECH_RATES.indexOf(speechRate);
-    const nextRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
+  const handleSelectSpeechRate = (nextRate: number) => {
     setSpeechRate(nextRate);
     if (audioElRef.current) {
       audioElRef.current.playbackRate = nextRate;
@@ -2427,13 +2424,12 @@ export default function App() {
                               </button>
                               {playingSummaryId === item.id && speechState !== "idle" && (
                                 <>
-                                  <button
-                                    onClick={handleCycleSpeechRate}
-                                    className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-50 border border-blue-200 rounded text-blue-700 hover:bg-blue-100"
-                                    title="Change playback speed"
-                                  >
-                                    {speechRate}x
-                                  </button>
+                                  <SpeedSelector
+                                    value={speechRate}
+                                    onChange={handleSelectSpeechRate}
+                                    direction="down"
+                                    size="xs"
+                                  />
                                   <button
                                     onClick={handleStopSpeech}
                                     className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
@@ -2592,13 +2588,12 @@ export default function App() {
 
                   {playingSummaryId === fullScreenSummary.id && speechState !== "idle" && (
                     <>
-                      <button
-                        onClick={handleCycleSpeechRate}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100"
-                        title="Change playback speed"
-                      >
-                        {speechRate}x
-                      </button>
+                      <SpeedSelector
+                        value={speechRate}
+                        onChange={handleSelectSpeechRate}
+                        direction="down"
+                        size="sm"
+                      />
                       <button
                         onClick={handleStopSpeech}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-zinc-600 hover:text-red-600 bg-white hover:bg-zinc-50 border border-zinc-200"
@@ -2826,13 +2821,13 @@ export default function App() {
               <SkipForward className="w-3.5 h-3.5" />
             </button>
 
-            <button
-              onClick={handleCycleSpeechRate}
-              className="px-2 py-1 ml-0.5 text-[11px] font-medium bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg text-zinc-700 transition-colors"
-              title="Change playback speed"
-            >
-              {speechRate}x
-            </button>
+            <SpeedSelector
+              value={speechRate}
+              onChange={handleSelectSpeechRate}
+              direction="up"
+              size="sm"
+              className="ml-0.5"
+            />
 
             <button
               onClick={handleStopSpeech}

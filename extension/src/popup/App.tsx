@@ -22,6 +22,7 @@ import { Annotation } from "../types/annotation";
 import { Note } from "../types/note";
 import { extractDomain, truncateText, htmlToMarkdown } from "../lib/utils";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
+import { SpeedSelector } from "../components/SpeedSelector";
 
 function stripMarkdown(md: string): string {
   return md
@@ -117,11 +118,7 @@ export default function App() {
     };
   }, []);
 
-  const SPEECH_RATES = [1, 1.25, 1.5, 2, 0.75];
-
-  const handleCycleRate = () => {
-    const idx = SPEECH_RATES.indexOf(speechRate);
-    const nextRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
+  const handleSelectRate = (nextRate: number) => {
     setSpeechRate(nextRate);
     if (audioElRef.current) {
       audioElRef.current.playbackRate = nextRate;
@@ -606,13 +603,12 @@ export default function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             {speechState !== "idle" && (
               <>
-                <button
-                  onClick={handleCycleRate}
-                  className="px-1.5 py-0.5 text-[10px] font-medium bg-white border border-blue-200 rounded text-blue-700 hover:bg-blue-100"
-                  title="Change playback speed"
-                >
-                  {speechRate}x
-                </button>
+                <SpeedSelector
+                  value={speechRate}
+                  onChange={handleSelectRate}
+                  direction="down"
+                  size="xs"
+                />
                 <button
                   onClick={handleStopAudio}
                   className="p-1 text-zinc-500 hover:text-red-600 rounded hover:bg-white"
