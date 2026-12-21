@@ -429,21 +429,21 @@ export default function App() {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 p-3.5 space-y-3">
           {!extractionResult.isSummary &&
             (extractionResult.title || extractionResult.byline) && (
-            <div className="bg-white border border-zinc-200/80 rounded-lg p-3 shadow-sm space-y-1">
+            <div className="bg-white border border-zinc-200/80 rounded-lg p-3 shadow-sm space-y-1 min-w-0 break-words [overflow-wrap:anywhere]">
               {extractionResult.title && (
-                <h2 className="text-sm font-medium text-zinc-950 leading-snug">
+                <h2 className="text-sm font-medium text-zinc-950 leading-snug break-words">
                   {extractionResult.title}
                 </h2>
               )}
               {extractionResult.byline && (
-                <p className="text-[11px] text-zinc-500">By {extractionResult.byline}</p>
+                <p className="text-[11px] text-zinc-500 break-words">By {extractionResult.byline}</p>
               )}
             </div>
           )}
-          <div className="bg-white border border-zinc-200/80 rounded-lg p-3.5 shadow-sm">
+          <div className="bg-white border border-zinc-200/80 rounded-lg p-3.5 shadow-sm min-w-0 break-words [overflow-wrap:anywhere]">
             <MarkdownRenderer
               content={
                 extractionResult.isSummary
@@ -460,7 +460,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col w-[360px] min-h-[420px] bg-[#f4f7fb] text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm">
+    <div className="flex flex-col w-[360px] min-h-[420px] bg-[#f4f7fb] text-zinc-800 p-4 font-normal border border-zinc-200 rounded-none shadow-sm overflow-x-hidden">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-200 mb-4">
         <div className="flex items-center gap-2">
@@ -581,9 +581,17 @@ export default function App() {
       </div>
 
       {(speechState !== "idle" || speechError) && (
-        <div className="bg-blue-50/70 border border-blue-200/80 rounded-md px-3 py-2 mb-4 flex items-center justify-between gap-2">
+        <div
+          className={`rounded-md px-3 py-2 mb-4 flex items-start justify-between gap-2 min-w-0 max-w-full overflow-hidden border ${
+            speechError
+              ? "bg-red-50/80 border-red-200/80"
+              : "bg-blue-50/70 border-blue-200/80"
+          }`}
+        >
           {speechError ? (
-            <span className="text-[11px] text-red-600 truncate">{speechError}</span>
+            <span className="text-[11px] text-red-700 min-w-0 flex-1 break-words [overflow-wrap:anywhere] leading-snug">
+              {speechError}
+            </span>
           ) : (
             <div className="flex items-center gap-2 min-w-0">
               {speechState === "loading" ? (
