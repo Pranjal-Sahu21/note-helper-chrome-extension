@@ -32,7 +32,7 @@ PageGist is a privacy-first Chrome/Chromium extension (Manifest V3) paired with 
   - **Study** — Core concepts, definitions, and key facts for learning
   - **Simple** — Easy-to-understand explanation
 - **Audio Summaries (Phase 9 — `en-IN-NeerjaNeural`)**:
-  - **Popup & Dashboard MP3 Playback**: Listen to any AI summary (or the current page article from the Popup) in a single natural neural voice (`en-IN-NeerjaNeural`) via Microsoft Edge Neural TTS (`POST /api/audio/synthesize`), with cached playback, **Play / Pause / Resume / Stop**, **`-10s` / `+10s` skip**, **seek scrubber**, and **speed controls** (`0.75x`–`2x`).
+  - **Popup & Dashboard MP3 Playback**: Listen to any AI summary (or the current page article from the Popup) in a single natural neural voice (`en-IN-NeerjaNeural`) via Microsoft Edge Neural TTS (`POST /api/audio/synthesize`), with cached playback, **Play / Pause / Resume / Stop**, **`-10s` / `+10s` skip**, **seek scrubber**, and an animated **`SpeedSelector`** slide-out menu (`0.75x`–`2x`).
   - **Auto-Maximize Reading View & Floating Controls**: Clicking play on a summary in the Dashboard smoothly maximizes it into the full-screen reader and slides up a floating audio player bar; stopping playback smoothly slides it out and minimizes the view back to the card.
   - **Clean Speech Sanitization**: Automatically strips Markdown tables (`|`, `---`), horizontal rules, arrows, HTML tags, and emojis while adding natural sentence pauses for headings, bullets, and quotes.
   - **Bundled `.zip` Exports (`.md` + `.mp3`)**: Downloading a **single summary**, a **route** (with summaries), or a **whole website** (with summaries) creates a `.zip` containing the Markdown export plus separate `.mp3` audio files, with a live top-right **Export Progress Toast** and duplicate-click protection.
@@ -62,7 +62,7 @@ PageGist is a privacy-first Chrome/Chromium extension (Manifest V3) paired with 
 You can install PageGist for free on **Google Chrome**, **Brave**, **Microsoft Edge**, or any Chromium-based browser in under a minute—no coding or local server required:
 
 1. Go to the [**Releases** page](https://github.com/Pranjal-Sahu21/note-helper-chrome-extension/releases/latest).
-2. Under **Assets**, download **`pagegist-v0.2.1.zip`**.
+2. Under **Assets**, download **`pagegist-v0.2.2.zip`**.
 3. **Unzip** the downloaded `.zip` file into a folder on your computer (keep this folder—do not delete it after loading).
 4. Open your browser's extensions page:
    - **Chrome**: `chrome://extensions`
